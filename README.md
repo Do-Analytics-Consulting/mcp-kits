@@ -12,7 +12,7 @@ Kits de instalação para MCPs (Model Context Protocol) do ecossistema **Power B
 
 | Pasta | O que configura | Escopo | Pré-requisitos |
 |---|---|---|---|
-| [`databricks-mcp/`](./databricks-mcp/) | MCP do Databricks (Python venv, via AI Dev Kit) | **Por projeto** — grava `.mcp.json` na raiz do repo | `uv`, Databricks CLI, AI Dev Kit instalado (`~/.ai-dev-kit`), perfil autenticado |
+| [`databricks-mcp/`](./databricks-mcp/) | MCP do Databricks (Python venv, via AI Dev Kit) | **Por projeto** — grava `.mcp.json` na raiz do repo | `uv`, Databricks CLI, [AI Dev Kit](https://github.com/databricks-solutions/ai-dev-kit) instalado (`~/.ai-dev-kit`), perfil autenticado |
 | [`powerbi_modeling_mcp/`](./powerbi_modeling_mcp/) | MCP de modelagem (DAX, tabelas, relacionamentos) | **Global** — config do IDE | Power BI Desktop, IDE (Antigravity/VS Code), extensão VSIX instalada |
 | [`powerbi_report_mcp/`](./powerbi_report_mcp/) | MCP de relatórios PBIR (`visual.json`, páginas, temas) | **Global** | Node.js ≥18, npm, Git, Power BI Desktop com preview PBIR ativo |
 | [`powerbi_paginated/`](./powerbi_paginated/) | MCP de relatórios paginados `.rdl` (pbirb-mcp) | **Global** | `uv`/`uvx`, Power BI Report Builder |
@@ -47,4 +47,4 @@ Uso interno. Cada MCP tem sua própria licença upstream:
 - `powerbi-modeling-mcp` — Microsoft (MIT).
 - `powerbi-report-mcp` — ver repo oficial (`jonathan-pap/powerbi-report-mcp`).
 - `pbirb-mcp` — MIT (`mafaq229/pbirb-mcp`).
-- `databricks-mcp-server` — ver `databricks-solutions/ai-dev-kit`.
+- `databricks-mcp-server` — ver [databricks-solutions/ai-dev-kit](https://github.com/databricks-solutions/ai-dev-kit).
