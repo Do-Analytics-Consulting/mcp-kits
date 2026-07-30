@@ -1,0 +1,30 @@
+node_modules/
+*.js.map
+.usage/
+pbi report/
+
+# Build artifacts (rebuilt by `npm install` via prepare script, or `npm run build`)
+dist/
+
+# Personal IDE / editor configs
+.claude/
+.vscode/
+.idea/
+
+# Local notes / audit / brief docs not for public consumption
+IMPROVEMENTS-FOR-CLAUDE-CODE.md
+NEXT-IMPROVEMENTS-FOR-CLAUDE-CODE.md
+WIREFRAME-SCAFFOLDER-FOR-CLAUDE-CODE.md
+FIX-SET-REPORT-FOR-CLAUDE-CODE.md
+*-FOR-CLAUDE-CODE.md
+
+# Python bytecode from `npm run eval`
+__pycache__/
+*.pyc
+
+# Cowork plugin build outputs (rebuild with `npm run plugin:build`)
+cowork-plugin-build/
+*.plugin
+
+# Eval per-run report (regenerated each `npm run eval`); baseline.md is committed
+evals/last-report.md

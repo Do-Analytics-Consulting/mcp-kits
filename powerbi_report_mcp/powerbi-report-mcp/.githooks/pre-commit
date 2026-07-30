@@ -1,0 +1,95 @@
+#!/bin/sh
+# ═══════════════════════════════════════════════════════════════════════════════
+# pre-commit hook — powerbi-report-mcp
+#
+# Runs the skill-coverage audit and the wireframe-validator suite before every
+# commit. Fails the commit if either gate fails.
+#
+# Install with:  npm run hooks:install
+# (That script sets core.hooksPath to .githooks so this file is the active hook.)
+#
+# Skip in emergencies with:  git commit --no-verify
+# (but please don't — CI runs the same checks and will reject the push.)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+set -e
+
+# Only run on changes that touch source/skills/scripts — docs-only and
+# changelog-only commits shouldn't trigger the whole gate.
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+RELEVANT=$(echo "$STAGED" | grep -E '^(src/|skills/|scripts/|package\.json|\.githooks/)' || true)
+
+if [ -z "$RELEVANT" ]; then
+  echo "[pre-commit] no source/skills/scripts changes — skipping audit + validator"
+  exit 0
+fi
+
+echo "[pre-commit] running skill-coverage audit..."
+node scripts/audit-skill-coverage.js --strict >/dev/null || {
+  echo ""
+  echo "✗ skill-coverage audit failed — at least one tool has no backtick mention"
+  echo "  in any skills/*.md file. Run 'npm run audit' to see which tools are"
+  echo "  missing, then add a mention to the relevant skill file."
+  exit 1
+}
+
+echo "[pre-commit] running wireframe-validator suite..."
+node scripts/test-wireframe-validator.js >/dev/null || {
+  echo ""
+  echo "✗ wireframe-validator suite failed — one or more canonical layouts no"
+  echo "  longer pass validation. Run 'npm run test:wireframe' to see which."
+  exit 1
+}
+
+echo "[pre-commit] running binding-validator suite..."
+node scripts/test-binding-validator.js >/dev/null || {
+  echo ""
+  echo "✗ binding-validator suite failed — the validator that checks field refs"
+  echo "  at bind time has a regression. Run 'npm run test:binding' to see which."
+  exit 1
+}
+
+echo "[pre-commit] running title-extractor smoke test..."
+node scripts/test-extract-title.js >/dev/null || {
+  echo ""
+  echo "✗ title-extractor smoke test failed — extractVisualTitle has a regression."
+  echo "  Run 'npm run test:extract-title' to see which cases broke."
+  exit 1
+}
+
+echo "[pre-commit] running layout-validator suite..."
+node scripts/test-layout-validator.js >/dev/null || {
+  echo ""
+  echo "✗ layout-validator suite failed — the write-time validator that guards"
+  echo "  against bad positions on add_visual has a regression."
+  echo "  Run 'npm run test:layout' to see which cases broke."
+  exit 1
+}
+
+echo "[pre-commit] running layout-grid suite..."
+node scripts/test-layout-grid.js >/dev/null || {
+  echo ""
+  echo "✗ layout-grid suite failed — the grid-math helpers or cell validation"
+  echo "  have a regression. Run 'npm run test:grid' to see which cases broke."
+  exit 1
+}
+
+echo "[pre-commit] running slicer-defaults regression test..."
+node scripts/test-slicer-defaults.js >/dev/null || {
+  echo ""
+  echo "✗ slicer-defaults regression test failed — slicer house defaults (184×60,"
+  echo "  title.show=false, header.show=true) have drifted."
+  echo "  Run 'node scripts/test-slicer-defaults.js' to see which cases broke."
+  exit 1
+}
+
+echo "[pre-commit] running skills-vs-schema audit..."
+node scripts/audit-skills-against-schema.js >/dev/null || {
+  echo ""
+  echo "✗ skills-vs-schema audit failed — a skills/*.md file references a"
+  echo "  category or property name that isn't in the bundled PBI theme schema."
+  echo "  Run 'node scripts/audit-skills-against-schema.js' to see the list."
+  exit 1
+}
+
+echo "[pre-commit] ✓ audit + wireframe + binding + title + layout + grid + slicer + schema-docs pass"
