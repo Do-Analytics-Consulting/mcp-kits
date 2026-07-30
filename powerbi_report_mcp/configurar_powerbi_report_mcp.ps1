@@ -1,4 +1,4 @@
-# Script de Configuração - Power BI Report MCP
+﻿# Script de Configuração - Power BI Report MCP
 # Este script constrói o servidor Node.js e o configura no Antigravity, Claude e Cline.
 
 $ErrorActionPreference = "Stop"

@@ -1,199 +1,92 @@
-# Script de Configuração - Databricks MCP (Local por Projeto)
-# Este script configura o servidor MCP do Databricks localmente no projeto (criando o arquivo .mcp.json na raiz).
+﻿# Script de Configuração - Databricks MCP (delega pro instalador oficial)
+# Este script clona/atualiza o AI Dev Kit oficial (databricks-solutions/ai-dev-kit),
+# corrige um bug de encoding do instalador no Windows PowerShell 5.1, e roda o
+# mcp_install.ps1 oficial em escopo por-projeto — ele builda o venv e registra o
+# servidor 'databricks' em Claude Code, Cursor, Copilot, Codex, Gemini CLI,
+# OpenCode e Kiro de uma vez.
+#
+# Antigravity e Windsurf ficam de fora do -Tools: só suportam config GLOBAL
+# (não por-projeto), o que quebraria o isolamento de perfil entre projetos
+# diferentes. O mesmo vale pra Claude Desktop / Cline / Roo Code, que não têm
+# noção de ".mcp.json do projeto atual" — por isso não são tocados aqui.
 
 $ErrorActionPreference = "Stop"
 
 Write-Host "===============================================" -ForegroundColor Cyan
-Write-Host "Configurando Databricks MCP (Local)..." -ForegroundColor Cyan
+Write-Host "Configurando Databricks MCP (via instalador oficial)..." -ForegroundColor Cyan
 Write-Host "===============================================" -ForegroundColor Cyan
 
-# 1. Definir caminhos no perfil do usuário
-$venvPath = "$env:USERPROFILE\.ai-dev-kit\.venv\Scripts\python.exe"
-$serverScriptPath = "$env:USERPROFILE\.ai-dev-kit\repo\databricks-mcp-server\run_server.py"
-
-# Verificar se os caminhos existem
-if (-not (Test-Path $venvPath)) {
-    Write-Host "[AVISO] Ambiente Virtual Python não encontrado em: $venvPath" -ForegroundColor Yellow
-    Write-Host "Certifique-se de que o AI Dev Kit do Databricks foi instalado nesta máquina." -ForegroundColor Yellow
-}
-
-if (-not (Test-Path $serverScriptPath)) {
-    Write-Host "[AVISO] Script do servidor mcp ('run_server.py') não encontrado em: $serverScriptPath" -ForegroundColor Yellow
-}
-
-# 2. Obter o perfil do Databricks do usuário
-$defaultProfile = "default"
+# 1. Obter o perfil do Databricks do usuário
+$defaultProfile = "DEFAULT"
 Write-Host "Para configurar o Databricks MCP, precisamos saber qual perfil do Databricks CLI usar." -ForegroundColor Gray
 $profileName = Read-Host "Digite o perfil do Databricks (Pressione Enter para usar '$defaultProfile')"
 if ([string]::IsNullOrWhiteSpace($profileName)) {
     $profileName = $defaultProfile
 }
 
-# 3. Definir a configuração do MCP
-$escapedVenvPath = $venvPath.Replace("\", "\\")
-$escapedScriptPath = $serverScriptPath.Replace("\", "\\")
+# 2. Clonar (ou atualizar, se estiver incompleto) o AI Dev Kit oficial
+$repoRoot = "$env:USERPROFILE\.ai-dev-kit\repo"
+$mcpInstallScript = Join-Path $repoRoot "databricks-mcp-server\mcp_install.ps1"
+$setupScript = Join-Path $repoRoot "databricks-mcp-server\setup.ps1"
 
-$mcpConfig = [ordered]@{
-    "command" = $venvPath
-    "args" = @($serverScriptPath)
-    "env" = @{
-        "DATABRICKS_CONFIG_PROFILE" = $profileName
-    }
+if (-not (Test-Path $repoRoot)) {
+    Write-Host "[INFO] Clonando AI Dev Kit em $repoRoot..." -ForegroundColor Cyan
+    git clone https://github.com/databricks-solutions/ai-dev-kit.git $repoRoot
+} elseif (-not (Test-Path $mcpInstallScript)) {
+    Write-Host "[AVISO] Clone existente em $repoRoot está desatualizado (falta mcp_install.ps1). Atualizando..." -ForegroundColor Yellow
+    Push-Location $repoRoot
+    git pull origin main
+    Pop-Location
+} else {
+    Write-Host "[INFO] AI Dev Kit já clonado em $repoRoot." -ForegroundColor Gray
 }
 
-# 4. Definir o caminho do arquivo .mcp.json na raiz do projeto (uma pasta acima da pasta do script)
+if (-not (Test-Path $mcpInstallScript)) {
+    Write-Host "[ERRO] mcp_install.ps1 não encontrado em $mcpInstallScript mesmo após clone/update." -ForegroundColor Red
+    Exit 1
+}
+
+# 3. Corrigir bug de encoding: o instalador oficial é UTF-8 sem BOM e usa
+#    caracteres não-ASCII (emdash, checkmark). O parser do Windows PowerShell 5.1
+#    (-File) lê arquivos sem BOM usando o codepage ANSI do sistema, corrompendo
+#    esses bytes e quebrando o parser em cascata (erro "'<' reservado para uso
+#    futuro" em torno da linha 915). Adicionar BOM UTF-8 resolve, sem alterar o
+#    conteúdo do script.
+function Add-Utf8BomIfMissing {
+    param([string]$Path)
+    if (-not (Test-Path $Path)) { return }
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+        return  # BOM já presente
+    }
+    $bom = [byte[]](0xEF, 0xBB, 0xBF)
+    [System.IO.File]::WriteAllBytes($Path, $bom + $bytes)
+}
+
+Add-Utf8BomIfMissing -Path $mcpInstallScript
+Add-Utf8BomIfMissing -Path $setupScript
+
+# 4. Rodar o instalador oficial em escopo por-projeto, 100% não-interativo.
+#    DEVKIT_SCOPE=project marca o escopo como explícito (pula o prompt de
+#    seleção); -Tools evita o seletor de ferramentas; -Silent evita a
+#    confirmação final. Erros (Write-Die) sempre aparecem, mesmo com -Silent.
 $projectRoot = Split-Path (Split-Path $MyInvocation.MyCommand.Path -Parent) -Parent
-$localMcpFile = Join-Path $projectRoot ".mcp.json"
+Write-Host "[INFO] Registrando MCP no projeto: $projectRoot" -ForegroundColor Gray
 
-Write-Host "[INFO] Configurando localmente no projeto em: $localMcpFile" -ForegroundColor Gray
-
-# 5. Funções auxiliares para conversão de JSON (compatível com PowerShell 5.1 e Core)
-function Convert-PSCustomObjectToHashtable {
-    param($InputObject)
-    if ($InputObject -is [System.Management.Automation.PSCustomObject]) {
-        $hash = @{}
-        foreach ($property in $InputObject.PSObject.Properties) {
-            $hash[$property.Name] = Convert-PSCustomObjectToHashtable $property.Value
-        }
-        return $hash
-    } elseif ($InputObject -is [System.Collections.IEnumerable] -and $InputObject -isnot [System.String]) {
-        $array = @()
-        foreach ($item in $InputObject) {
-            $array += Convert-PSCustomObjectToHashtable $item
-        }
-        return $array
-    } else {
-        return $InputObject
-    }
+$env:DEVKIT_SCOPE = "project"
+Push-Location $projectRoot
+try {
+    & $mcpInstallScript -Profile $profileName -Tools "claude,codex,cursor,copilot,gemini,opencode,kiro" -Silent
+    $exitCode = $LASTEXITCODE
+} finally {
+    Pop-Location
 }
 
-function Format-JsonString {
-    param([string]$json)
-    $indent = 0
-    $inString = $false
-    $escaped = $false
-    $result = New-Object System.Text.StringBuilder
-    $len = $json.Length
-    $lastWasColon = $false
-    
-    for ($i = 0; $i -lt $len; $i++) {
-        $char = $json[$i]
-        
-        if ($escaped) {
-            [void]$result.Append($char)
-            $escaped = $false
-            continue
-        }
-        
-        if ($char -eq '\') {
-            [void]$result.Append($char)
-            if ($inString) { $escaped = $true }
-            continue
-        }
-        
-        if ($char -eq '"') {
-            if ($lastWasColon) {
-                [void]$result.Append(' ')
-                $lastWasColon = $false
-            }
-            [void]$result.Append($char)
-            $inString = -not $inString
-            continue
-        }
-        
-        if ($inString) {
-            [void]$result.Append($char)
-            continue
-        }
-        
-        if ($char -eq ' ' -or $char -eq "`t" -or $char -eq "`r" -or $char -eq "`n") {
-            continue
-        }
-        
-        if ($char -eq '{' -or $char -eq '[') {
-            if ($lastWasColon) {
-                [void]$result.Append(' ')
-                $lastWasColon = $false
-            }
-            [void]$result.Append($char)
-            $indent += 4
-            [void]$result.Append("`r`n")
-            [void]$result.Append(' ' * $indent)
-        }
-        elseif ($char -eq '}' -or $char -eq ']') {
-            $indent -= 4
-            [void]$result.Append("`r`n")
-            [void]$result.Append(' ' * $indent)
-            [void]$result.Append($char)
-            $lastWasColon = $false
-        }
-        elseif ($char -eq ',') {
-            [void]$result.Append($char)
-            [void]$result.Append("`r`n")
-            [void]$result.Append(' ' * $indent)
-            $lastWasColon = $false
-        }
-        elseif ($char -eq ':') {
-            [void]$result.Append($char)
-            $lastWasColon = $true
-        }
-        else {
-            if ($lastWasColon) {
-                [void]$result.Append(' ')
-                $lastWasColon = $false
-            }
-            [void]$result.Append($char)
-        }
-    }
-    
-    return $result.ToString()
+if ($exitCode -ne 0) {
+    Write-Host "[ERRO] mcp_install.ps1 terminou com código $exitCode." -ForegroundColor Red
+    Exit 1
 }
 
-function Update-LocalMcpConfig {
-    param (
-        [string]$filePath,
-        [string]$serverKey,
-        [PSCustomObject]$serverConfig
-    )
-
-    $config = @{ "mcpServers" = @{} }
-    if (Test-Path $filePath) {
-        try {
-            $content = [System.IO.File]::ReadAllText($filePath)
-            if ($content -and $content.Trim()) {
-                $parsed = ConvertFrom-Json $content
-                $config = Convert-PSCustomObjectToHashtable -InputObject $parsed
-                if ($null -eq $config) {
-                    $config = @{ "mcpServers" = @{} }
-                } elseif (-not $config.ContainsKey("mcpServers")) {
-                    $config["mcpServers"] = @{}
-                }
-            }
-        } catch {
-            Write-Host "[AVISO] Erro ao ler JSON existente em $filePath. Criando novo." -ForegroundColor Yellow
-            $config = @{ "mcpServers" = @{} }
-        }
-    }
-
-    # Garantir que mcpServers é um hashtable
-    if ($null -eq $config["mcpServers"] -or -not ($config["mcpServers"] -is [System.Collections.IDictionary])) {
-        $config["mcpServers"] = @{}
-    }
-
-    # Atualizar apenas a nossa chave
-    $config["mcpServers"][$serverKey] = $serverConfig
-
-    # Converter de volta para JSON comprimido e formatar lindamente
-    $compressedJson = ConvertTo-Json $config -Depth 10 -Compress
-    $jsonContent = Format-JsonString $compressedJson
-    
-    # Salvar o arquivo em UTF-8 SEM BOM
-    $utf8NoBOM = New-Object System.Text.UTF8Encoding($false)
-    [System.IO.File]::WriteAllText($filePath, $jsonContent, $utf8NoBOM)
-    Write-Host "[SUCESSO] Arquivo de configuração local .mcp.json atualizado com sucesso!" -ForegroundColor Green
-}
-
-# 6. Executar o Update local
-Update-LocalMcpConfig -filePath $localMcpFile -serverKey "databricks" -serverConfig $mcpConfig
-
-Write-Host "[OK] Setup do Databricks concluído localmente no projeto. Lembre-se de commitar o arquivo .mcp.json." -ForegroundColor Green
+Write-Host "[OK] Databricks MCP registrado (perfil '$profileName') para: Claude Code, Cursor, Copilot, Codex, Gemini CLI, OpenCode, Kiro." -ForegroundColor Green
+Write-Host "[INFO] Antigravity, Windsurf, Claude Desktop, Cline e Roo Code não têm escopo por-projeto — não foram tocados. Configure manualmente se precisar (perfil vai valer globalmente para todos os projetos nesses clientes)." -ForegroundColor Gray
+Write-Host "[INFO] Lembre-se de commitar o(s) arquivo(s) de config gerado(s) (.mcp.json, .cursor/mcp.json, .vscode/mcp.json, .codex/config.toml, .gemini/settings.json, opencode.json, .kiro/settings/mcp.json)." -ForegroundColor Gray

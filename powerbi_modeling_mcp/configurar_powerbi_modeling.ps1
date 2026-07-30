@@ -1,4 +1,4 @@
-# Script de Configuração - Power BI Modeling MCP
+﻿# Script de Configuração - Power BI Modeling MCP
 # Este script localiza o executável do MCP de Modelagem do Power BI e o configura no Antigravity, Claude e Cline.
 
 $ErrorActionPreference = "Stop"
