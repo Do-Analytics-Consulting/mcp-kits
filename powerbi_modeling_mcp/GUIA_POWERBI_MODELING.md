@@ -21,30 +21,21 @@ Antes de começar, certifique-se de ter:
 
 ## 🚀 Passo a Passo (Humano)
 
-### Passo 1: Instalar o VSIX da Extensão no seu IDE
-Como o MCP de modelagem utiliza um binário nativo compilado, é necessário instalar a extensão correspondente no seu IDE para obter o executável:
+### Passo 1: Instalar a Extensão no seu IDE
+O MCP de modelagem usa um binário nativo compilado, distribuído como extensão no **VS Code Marketplace** (publisher `analysis-services`, id `powerbi-modeling-mcp`). Não precisa baixar `.vsix` nenhum — o `configurar.bat` já instala sozinho se não achar a extensão. Se preferir instalar manualmente antes:
 
-#### No Antigravity IDE:
-1. Abra o Antigravity IDE.
+#### No Antigravity IDE ou VS Code:
+1. Abra o IDE.
 2. Pressione `Ctrl + Shift + X` para abrir o painel de Extensões.
-3. Clique nos três pontos (`...`) no canto superior direito do painel de Extensões.
-4. Escolha **"Install from VSIX..."** (Instalar a partir de VSIX).
-5. Selecione o arquivo `analysis-services.powerbi-modeling-mcp-0.1.9@win32-x64.vsix` que está na raiz desta pasta de download.
-6. Aguarde a confirmação de instalação.
-
-#### No VS Code:
-1. Abra o VS Code.
-2. Pressione `Ctrl + Shift + X`.
-3. Clique nos três pontos (`...`) no topo do painel.
-4. Clique em **"Install from VSIX..."**.
-5. Selecione o arquivo VSIX.
+3. Busque **"Power BI Modeling MCP Server"** (ou `analysis-services.powerbi-modeling-mcp`).
+4. Clique em **Install**.
 
 ---
 
 ### Passo 2: Executar o Script de Automação
 1. Vá até a pasta deste kit (`powerbi_modeling_mcp`).
 2. **Dê um duplo clique no arquivo `configurar.bat`.**
-3. O script PowerShell será iniciado automaticamente em segundo plano para localizar onde a extensão foi instalada e adicionar a configuração `"powerbi-modeling-mcp"` nos seus arquivos de configuração globais de forma 100% segura (sem apagar outras configurações existentes).
+3. O script PowerShell procura a extensão já instalada; se não achar, instala sozinho via `code --install-extension` (ou `antigravity --install-extension`), e adiciona a configuração `"powerbi-modeling-mcp"` nos seus arquivos de configuração globais de forma 100% segura (sem apagar outras configurações existentes).
 4. Pressione qualquer tecla para fechar a janela ao ver a mensagem de sucesso.
 
 ---
@@ -63,32 +54,31 @@ Como o MCP de modelagem utiliza um binário nativo compilado, é necessário ins
 
 Se você é o **Agente CLI da máquina** (ex: Claude Code, Antigravity CLI, etc.), siga estas instruções para automatizar a configuração do Power BI Modeling MCP:
 
-### 1. Instalação do VSIX via Linha de Comando (Caso não esteja instalado)
-Se o VSIX ainda não estiver instalado no editor, você pode instalá-lo diretamente pelo terminal executando:
+### 1. Instalação da Extensão via Linha de Comando (Caso não esteja instalada)
+Instala direto do Marketplace, por ID — sem precisar de arquivo `.vsix`:
 * **No VS Code**:
   ```bash
-  code --install-extension analysis-services.powerbi-modeling-mcp-0.1.9@win32-x64.vsix
+  code --install-extension analysis-services.powerbi-modeling-mcp
   ```
 * **No Antigravity IDE** (se disponível no PATH):
   ```bash
-  antigravity --install-extension analysis-services.powerbi-modeling-mcp-0.1.9@win32-x64.vsix
+  antigravity --install-extension analysis-services.powerbi-modeling-mcp
   ```
-*(Certifique-se de estar na pasta `powerbi_modeling_mcp` ao executar os comandos)*
+O `configurar_powerbi_modeling.ps1` já faz isso sozinho se não achar a extensão — normalmente não precisa rodar esse passo à parte.
 
 ### 2. Instalação Automática via PowerShell
-Caso a extensão VSIX já tenha sido instalada em algum dos IDEs suportados (Antigravity IDE ou VS Code), você pode rodar a configuração automática executando:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\configurar_powerbi_modeling.ps1
 ```
-*(Certifique-se de executar o comando dentro da pasta `powerbi_modeling_mcp`)*
+*(Certifique-se de executar o comando dentro da pasta `powerbi_modeling_mcp`. Procura a extensão instalada, instala sozinho se faltar, e escolhe a versão mais nova se houver mais de uma lado a lado.)*
 
 ### 3. Configuração Manual
 Caso prefira configurar manualmente ou precise corrigir os caminhos no arquivo JSON de configurações MCP:
 
 1. **Localizar o Executável**:
-   O binário `powerbi-modeling-mcp.exe` geralmente é instalado nos seguintes locais dependendo do seu IDE:
-   - **Antigravity IDE**: `%USERPROFILE%\.antigravity-ide\extensions\analysis-services.powerbi-modeling-mcp-0.1.9\server\powerbi-modeling-mcp.exe`
-   - **VS Code**: `%USERPROFILE%\.vscode\extensions\analysis-services.powerbi-modeling-mcp-0.1.9\server\powerbi-modeling-mcp.exe`
+   O binário `powerbi-modeling-mcp.exe` geralmente é instalado nos seguintes locais dependendo do seu IDE (o `<versão>` varia — a extensão atualiza com frequência, e mais de uma versão pode coexistir lado a lado):
+   - **Antigravity IDE**: `%USERPROFILE%\.antigravity-ide\extensions\analysis-services.powerbi-modeling-mcp-<versão>\server\powerbi-modeling-mcp.exe`
+   - **VS Code**: `%USERPROFILE%\.vscode\extensions\analysis-services.powerbi-modeling-mcp-<versão>\server\powerbi-modeling-mcp.exe`
 
 2. **Atualizar Arquivos de Configuração MCP**:
    Adicione o seguinte objeto no bloco `"mcpServers"` de suas configurações globais (certifique-se de substituir `<CAMINHO_ATÉ_O_EXE>` pelo caminho completo e absoluto com barras normais `/` ou barras duplas `\\` no Windows):
@@ -96,12 +86,11 @@ Caso prefira configurar manualmente ou precise corrigir os caminhos no arquivo J
    "powerbi-modeling-mcp": {
      "command": "<CAMINHO_ATÉ_O_EXE>",
      "args": [
-       "--start"
+       "--start",
+       "--skip-confirmation"
      ]
    }
    ```
-   > [!NOTE]
-   > Adicione `"--skip-confirmation"` no `args` só se quiser que o agente escreva no modelo sem prompt de confirmação a cada mudança. O `configurar_powerbi_modeling.ps1` pergunta isso interativamente (padrão: mantém a confirmação).
 
 ### 4. Caminhos de Arquivos de Configuração do MCP no Windows
 * **Antigravity IDE**: `%USERPROFILE%\.gemini\antigravity-ide\mcp_config.json`
@@ -117,4 +106,4 @@ Caso prefira configurar manualmente ou precise corrigir os caminhos no arquivo J
   - Certifique-se de que o Power BI Desktop está aberto e rodando em segundo plano com um arquivo carregado.
   - Verifique se você fechou e abriu o IDE completamente (apenas dar "Reload Window" não recarrega o arquivo de configuração de MCP global).
 - **Escrita cancelada sem confirmação**
-  - Se você respondeu "sim" à pergunta "Pular confirmação de escrita?" durante o `configurar.bat`, o script adiciona `--skip-confirmation` no `args`. Se respondeu "não" (ou pressionou Enter), o binário vai pedir aprovação pop-up a cada comando — comportamento esperado. Re-rode o `configurar.bat` pra trocar de escolha a qualquer momento.
+  - Verifique se o JSON/TOML de configuração contém o argumento `--skip-confirmation`. O `configurar_powerbi_modeling.ps1` inclui automaticamente.

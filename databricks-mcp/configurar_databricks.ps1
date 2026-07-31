@@ -9,8 +9,26 @@
 # (não por-projeto), o que quebraria o isolamento de perfil entre projetos
 # diferentes. O mesmo vale pra Claude Desktop / Cline / Roo Code, que não têm
 # noção de ".mcp.json do projeto atual" — por isso não são tocados aqui.
+#
+# Quem roda isso é o agente de IA na maioria das vezes (chamando o .ps1
+# direto, sem humano no teclado) -- por isso -DatabricksProfile existe como
+# atalho sem pergunta, e a pergunta interativa só dispara se detectar console
+# de verdade.
+
+param(
+    [string]$DatabricksProfile = ""
+)
 
 $ErrorActionPreference = "Stop"
+
+function Test-Interactive {
+    try {
+        $host.UI.RawUI.KeyAvailable | Out-Null
+        return $true
+    } catch {
+        return $false
+    }
+}
 
 Write-Host "===============================================" -ForegroundColor Cyan
 Write-Host "Configurando Databricks MCP (via instalador oficial)..." -ForegroundColor Cyan
@@ -18,10 +36,17 @@ Write-Host "===============================================" -ForegroundColor Cy
 
 # 1. Obter o perfil do Databricks do usuário
 $defaultProfile = "DEFAULT"
-Write-Host "Para configurar o Databricks MCP, precisamos saber qual perfil do Databricks CLI usar." -ForegroundColor Gray
-$profileName = Read-Host "Digite o perfil do Databricks (Pressione Enter para usar '$defaultProfile')"
-if ([string]::IsNullOrWhiteSpace($profileName)) {
+if ($DatabricksProfile) {
+    $profileName = $DatabricksProfile
+} elseif (Test-Interactive) {
+    Write-Host "Para configurar o Databricks MCP, precisamos saber qual perfil do Databricks CLI usar." -ForegroundColor Gray
+    $profileName = Read-Host "Digite o perfil do Databricks (Pressione Enter para usar '$defaultProfile')"
+    if ([string]::IsNullOrWhiteSpace($profileName)) {
+        $profileName = $defaultProfile
+    }
+} else {
     $profileName = $defaultProfile
+    Write-Host "[INFO] Rodando sem console interativo: usando perfil '$defaultProfile'. Passe -DatabricksProfile <nome> pra especificar outro." -ForegroundColor Gray
 }
 
 # 2. Clonar (ou atualizar, se estiver incompleto) o AI Dev Kit oficial

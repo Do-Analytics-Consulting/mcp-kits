@@ -161,29 +161,55 @@ function Format-JsonString {
     return $result.ToString()
 }
 
+function ConvertFrom-JsonSafe {
+    # ConvertFrom-Json do PowerShell 5.1 falha em JSON 100% valido que tenha
+    # duas chaves de objeto iguais exceto por maiuscula/minuscula (ex: dois
+    # projetos do Claude Code em "c:/foo" e "C:/foo") -- trata como duplicada
+    # e lanca excecao, mesmo sendo chaves distintas por spec JSON (case-
+    # sensitive). Fallback pro JavaScriptSerializer (.NET), que ja devolve
+    # Dictionary/ArrayList -- compativel com o resto do codigo sem conversao.
+    param([string]$content)
+    try {
+        $parsed = ConvertFrom-Json $content -ErrorAction Stop
+        return Convert-PSCustomObjectToHashtable -InputObject $parsed
+    } catch {
+        Add-Type -AssemblyName System.Web.Extensions
+        $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+        $serializer.MaxJsonLength = [int]::MaxValue
+        $serializer.RecursionLimit = 1000
+        return $serializer.DeserializeObject($content)
+    }
+}
+
 function Update-McpConfig {
     param ([string]$filePath, [string]$serverKey, [PSCustomObject]$serverConfig)
     $parentDir = Split-Path $filePath
     if (-not (Test-Path $parentDir)) { return }
+
+    # Backup incondicional ANTES de qualquer tentativa de escrita.
+    if (Test-Path $filePath) {
+        Copy-Item -Path $filePath -Destination "$filePath.bak" -Force
+    }
+
     $config = @{ "mcpServers" = @{} }
     if (Test-Path $filePath) {
-        try {
-            $content = [System.IO.File]::ReadAllText($filePath)
-            if ($content -and $content.Trim()) {
-                $parsed = ConvertFrom-Json $content
-                $config = Convert-PSCustomObjectToHashtable -InputObject $parsed
-                if ($null -eq $config) { $config = @{ "mcpServers" = @{} } }
-                elseif (-not $config.ContainsKey("mcpServers")) { $config["mcpServers"] = @{} }
+        $content = [System.IO.File]::ReadAllText($filePath)
+        if ($content -and $content.Trim()) {
+            try {
+                $config = ConvertFrom-JsonSafe -content $content
+            } catch {
+                Write-Host "[ERRO] Não consegui interpretar o JSON existente em $filePath (nenhum parser funcionou). Backup em $filePath.bak. Corrija o arquivo manualmente e rode de novo -- NÃO vou sobrescrever com um arquivo vazio." -ForegroundColor Red
+                Exit 1
             }
-        } catch {
-            $config = @{ "mcpServers" = @{} }
+            if ($null -eq $config) { $config = @{ "mcpServers" = @{} } }
+            elseif (-not $config.ContainsKey("mcpServers")) { $config["mcpServers"] = @{} }
         }
     }
     if ($null -eq $config["mcpServers"] -or -not ($config["mcpServers"] -is [System.Collections.IDictionary])) {
         $config["mcpServers"] = @{}
     }
     $config["mcpServers"][$serverKey] = $serverConfig
-    $compressedJson = ConvertTo-Json $config -Depth 10 -Compress
+    $compressedJson = ConvertTo-Json $config -Depth 100 -Compress
     $jsonContent = Format-JsonString $compressedJson
     $utf8NoBOM = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($filePath, $jsonContent, $utf8NoBOM)
@@ -199,6 +225,7 @@ function Update-CodexTomlConfig {
     )
     $parentDir = Split-Path $filePath
     if (-not (Test-Path $parentDir)) { return $false }
+    if (Test-Path $filePath) { Copy-Item -Path $filePath -Destination "$filePath.bak" -Force }
     $content = ""
     if (Test-Path $filePath) { $content = [System.IO.File]::ReadAllText($filePath) }
     $lines = if ($content) { $content -split "`r?`n" } else { @() }

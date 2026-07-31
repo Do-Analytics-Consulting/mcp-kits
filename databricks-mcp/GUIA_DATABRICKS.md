@@ -148,7 +148,10 @@ Para atualizar ou criar automaticamente o arquivo `.mcp.json` na raiz do projeto
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\databricks-mcp\configurar_databricks.ps1
 ```
-*(Nota: O script solicitará interativamente o perfil do Databricks configurado no passo anterior).*
+*(Nota: com console interativo, o script pergunta o perfil; sem console interativo, usa `DEFAULT` automaticamente, sem travar. Se você é o agente e já sabe o perfil, passe direto — sem pergunta nenhuma:)*
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\databricks-mcp\configurar_databricks.ps1 -DatabricksProfile SEU_PERFIL
+```
 
 ### 3. Configuração Manual do `.mcp.json`
 Caso o script falhe ou prefira gerar o arquivo de configuração `.mcp.json` na raiz do projeto manualmente, crie-o com a estrutura abaixo:

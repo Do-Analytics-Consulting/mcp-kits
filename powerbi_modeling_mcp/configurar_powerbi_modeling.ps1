@@ -8,48 +8,71 @@ Write-Host "Configurando Power BI Modeling MCP..." -ForegroundColor Cyan
 Write-Host "===============================================" -ForegroundColor Cyan
 
 # 1. Procurar o executável powerbi-modeling-mcp.exe
+#    Extensão publicada no VS Code Marketplace (publisher "analysis-services",
+#    id "powerbi-modeling-mcp") -- atualiza com frequência, por isso não
+#    vendorizamos .vsix no kit: instalamos direto do Marketplace por ID.
+$extensionId = "analysis-services.powerbi-modeling-mcp"
 $pathsToSearch = @(
     "$env:USERPROFILE\.antigravity-ide\extensions",
     "$env:USERPROFILE\.vscode\extensions"
 )
 
-$exePath = $null
-
-foreach ($dir in $pathsToSearch) {
-    if (Test-Path $dir) {
-        $found = Get-ChildItem -Path $dir -Filter "powerbi-modeling-mcp.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($found) {
-            $exePath = $found.FullName
-            break
+function Find-ModelingMcpExe {
+    $matches = @()
+    foreach ($dir in $pathsToSearch) {
+        if (Test-Path $dir) {
+            $matches += Get-ChildItem -Path $dir -Filter "powerbi-modeling-mcp.exe" -Recurse -ErrorAction SilentlyContinue
         }
     }
+    if ($matches.Count -eq 0) { return $null }
+    # Várias versões podem coexistir lado a lado (ex: 0.1.9 e 0.4.0 juntas).
+    # LastWriteTime NÃO é confiável pra saber qual é a mais nova (timestamp de
+    # extração, não de versão) -- extrai o número de versão do nome da pasta
+    # da extensão e ordena por [version] de verdade.
+    $withVersion = $matches | ForEach-Object {
+        $version = [version]"0.0.0"
+        if ($_.FullName -match 'powerbi-modeling-mcp-(\d+\.\d+\.\d+)') {
+            $version = [version]$Matches[1]
+        }
+        [PSCustomObject]@{ Path = $_.FullName; Version = $version }
+    }
+    return ($withVersion | Sort-Object Version -Descending | Select-Object -First 1).Path
+}
+
+$exePath = Find-ModelingMcpExe
+
+if ($null -eq $exePath) {
+    Write-Host "[AVISO] Executável não encontrado. Tentando instalar '$extensionId' do Marketplace..." -ForegroundColor Yellow
+
+    if (Get-Command code -ErrorAction SilentlyContinue) {
+        Write-Host "[INFO] Instalando via VS Code..." -ForegroundColor Cyan
+        & code --install-extension $extensionId
+    }
+    if (Get-Command antigravity -ErrorAction SilentlyContinue) {
+        Write-Host "[INFO] Instalando via Antigravity..." -ForegroundColor Cyan
+        & antigravity --install-extension $extensionId
+    }
+
+    $exePath = Find-ModelingMcpExe
 }
 
 if ($null -eq $exePath) {
-    Write-Host "[AVISO] Executável 'powerbi-modeling-mcp.exe' não encontrado nos diretórios de extensão." -ForegroundColor Yellow
-    Write-Host "Por favor, instale o arquivo VSIX no seu IDE (Antigravity ou VS Code) antes de continuar." -ForegroundColor Yellow
-    Write-Host "Arquivo VSIX disponível no diretório raiz do projeto." -ForegroundColor Yellow
+    Write-Host "[ERRO] Executável 'powerbi-modeling-mcp.exe' não encontrado, e a instalação automática falhou (nem 'code' nem 'antigravity' disponíveis no PATH, ou instalação sem sucesso)." -ForegroundColor Red
+    Write-Host "Instale manualmente: abra o Antigravity IDE ou VS Code, Ctrl+Shift+X, busque '$extensionId' e instale." -ForegroundColor Yellow
+    Write-Host "Marketplace: https://marketplace.visualstudio.com/items?itemName=$extensionId" -ForegroundColor Yellow
     Exit 1
 }
 
 Write-Host "[INFO] Executável encontrado em: $exePath" -ForegroundColor Gray
 
-# 2. Perguntar se o agente deve escrever sem prompt de confirmação
-#    Sem --skip-confirmation, o binário pede confirmação a cada escrita no
-#    modelo (medida, tabela, relacionamento) -- mais seguro, mas trava a
-#    automação esperando um humano clicar. Com a flag, o agente escreve
-#    direto. Padrão é MANTER a confirmação (mais seguro); só pula se o
-#    usuário confirmar explicitamente.
-Write-Host ""
-Write-Host "Sem confirmação, o agente escreve no modelo (medidas, tabelas, relacionamentos) sem pedir aprovação a cada mudança." -ForegroundColor Gray
-$skipConfirmReply = Read-Host "Pular confirmação de escrita? (y/N)"
-$mcpArgs = @("--start")
-if ($skipConfirmReply -match '^(y|s|yes|sim)$') {
-    $mcpArgs += "--skip-confirmation"
-    Write-Host "[INFO] Confirmação de escrita DESLIGADA (--skip-confirmation)." -ForegroundColor Yellow
-} else {
-    Write-Host "[INFO] Confirmação de escrita MANTIDA (padrão do binário)." -ForegroundColor Gray
-}
+# 2. Definir os args do MCP
+#    --skip-confirmation desliga o prompt de confirmação nativo do binário a
+#    cada escrita. Sempre incluído: quem já controla aprovação de ação é o
+#    agente/harness que chama este MCP (Claude Code, Antigravity, etc. têm
+#    seu próprio modo manual/auto-accept) -- um segundo gate dentro do
+#    binário é redundante, e é um prompt que nenhum agente automatizado
+#    consegue enxergar/responder de qualquer forma.
+$mcpArgs = @("--start", "--skip-confirmation")
 
 # 3. Definir a configuração do MCP
 # Nota: Dobrar as barras invertidas para o formato JSON no Windows
@@ -66,6 +89,9 @@ $configFiles = @()
 $configFiles += "$env:USERPROFILE\.gemini\config\mcp_config.json"
 $configFiles += "$env:USERPROFILE\.gemini\antigravity-ide\mcp_config.json"
 $configFiles += "$env:USERPROFILE\.gemini\antigravity\mcp_config.json"
+
+# Claude Code (config na raiz do perfil do usuário)
+$configFiles += "$env:USERPROFILE\.claude.json"
 
 # Claude Desktop (Instalador Padrão)
 $configFiles += "$env:APPDATA\Claude\claude_desktop_config.json"
@@ -185,35 +211,62 @@ function Format-JsonString {
     return $result.ToString()
 }
 
+function ConvertFrom-JsonSafe {
+    # ConvertFrom-Json do PowerShell 5.1 falha em arquivos JSON 100% válidos que
+    # tenham duas chaves de objeto iguais exceto por maiúscula/minúscula (ex:
+    # dois projetos do Claude Code em "c:/foo" e "C:/foo") -- ele as trata como
+    # duplicadas e lança exceção, mesmo sendo chaves distintas por spec JSON
+    # (case-sensitive). Fallback pro JavaScriptSerializer (.NET), que já
+    # devolve Dictionary/ArrayList -- compatível com o resto do código sem
+    # conversão extra.
+    param([string]$content)
+    try {
+        $parsed = ConvertFrom-Json $content -ErrorAction Stop
+        return Convert-PSCustomObjectToHashtable -InputObject $parsed
+    } catch {
+        Add-Type -AssemblyName System.Web.Extensions
+        $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+        $serializer.MaxJsonLength = [int]::MaxValue
+        $serializer.RecursionLimit = 1000
+        return $serializer.DeserializeObject($content)
+    }
+}
+
 function Update-McpConfig {
     param (
         [string]$filePath,
         [string]$serverKey,
         [PSCustomObject]$serverConfig
     )
-    
+
     $parentDir = Split-Path $filePath
     if (-not (Test-Path $parentDir)) {
         # Se a pasta pai não existir, o cliente correspondente não está instalado. Ignorar silenciosamente.
         return
     }
 
+    # Backup incondicional ANTES de qualquer tentativa de escrita -- garante
+    # que dá pra recuperar mesmo se algo abaixo der errado de um jeito que a
+    # gente não previu.
+    if (Test-Path $filePath) {
+        Copy-Item -Path $filePath -Destination "$filePath.bak" -Force
+    }
+
     $config = @{ "mcpServers" = @{} }
     if (Test-Path $filePath) {
-        try {
-            $content = [System.IO.File]::ReadAllText($filePath)
-            if ($content -and $content.Trim()) {
-                $parsed = ConvertFrom-Json $content
-                $config = Convert-PSCustomObjectToHashtable -InputObject $parsed
-                if ($null -eq $config) {
-                    $config = @{ "mcpServers" = @{} }
-                } elseif (-not $config.ContainsKey("mcpServers")) {
-                    $config["mcpServers"] = @{}
-                }
+        $content = [System.IO.File]::ReadAllText($filePath)
+        if ($content -and $content.Trim()) {
+            try {
+                $config = ConvertFrom-JsonSafe -content $content
+            } catch {
+                Write-Host "[ERRO] Não consegui interpretar o JSON existente em $filePath (nenhum parser funcionou). Backup em $filePath.bak. Corrija o arquivo manualmente e rode de novo -- NÃO vou sobrescrever com um arquivo vazio." -ForegroundColor Red
+                Exit 1
             }
-        } catch {
-            Write-Host "[AVISO] Erro ao ler JSON existente em $filePath. Criando novo." -ForegroundColor Yellow
-            $config = @{ "mcpServers" = @{} }
+            if ($null -eq $config) {
+                $config = @{ "mcpServers" = @{} }
+            } elseif (-not $config.ContainsKey("mcpServers")) {
+                $config["mcpServers"] = @{}
+            }
         }
     }
 
@@ -226,7 +279,7 @@ function Update-McpConfig {
     $config["mcpServers"][$serverKey] = $serverConfig
 
     # Converter de volta para JSON comprimido e formatar lindamente
-    $compressedJson = ConvertTo-Json $config -Depth 10 -Compress
+    $compressedJson = ConvertTo-Json $config -Depth 100 -Compress
     $jsonContent = Format-JsonString $compressedJson
     
     # Salvar o arquivo em UTF-8 SEM BOM para evitar problemas com parsers
@@ -247,6 +300,10 @@ function Update-CodexTomlConfig {
     $parentDir = Split-Path $filePath
     if (-not (Test-Path $parentDir)) {
         return $false
+    }
+
+    if (Test-Path $filePath) {
+        Copy-Item -Path $filePath -Destination "$filePath.bak" -Force
     }
 
     $content = ""

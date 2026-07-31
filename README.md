@@ -13,7 +13,7 @@ Kits de instalação para MCPs (Model Context Protocol) do ecossistema **Power B
 | Pasta | O que configura | Escopo | Pré-requisitos |
 |---|---|---|---|
 | [`databricks-mcp/`](./databricks-mcp/) | MCP do Databricks (Python venv, via AI Dev Kit) | **Por projeto** — grava `.mcp.json` na raiz do repo | `uv`, Databricks CLI, [AI Dev Kit](https://github.com/databricks-solutions/ai-dev-kit) instalado (`~/.ai-dev-kit`), perfil autenticado |
-| [`powerbi_modeling_mcp/`](./powerbi_modeling_mcp/) | MCP de modelagem (DAX, tabelas, relacionamentos) | **Global** — config do IDE | Power BI Desktop, IDE (Antigravity/VS Code), extensão VSIX instalada |
+| [`powerbi_modeling_mcp/`](./powerbi_modeling_mcp/) | MCP de modelagem (DAX, tabelas, relacionamentos) | **Global** — config do IDE | Power BI Desktop, IDE (Antigravity/VS Code) — extensão instala sozinha do Marketplace se faltar |
 | [`powerbi_report_mcp/`](./powerbi_report_mcp/) | MCP de relatórios PBIR (`visual.json`, páginas, temas) | **Global** | Node.js ≥18, npm, Git, Power BI Desktop com preview PBIR ativo |
 
 ## Como usar cada kit
