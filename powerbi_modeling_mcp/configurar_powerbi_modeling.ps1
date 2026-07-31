@@ -34,15 +34,32 @@ if ($null -eq $exePath) {
 
 Write-Host "[INFO] Executável encontrado em: $exePath" -ForegroundColor Gray
 
-# 2. Definir a configuração do MCP
+# 2. Perguntar se o agente deve escrever sem prompt de confirmação
+#    Sem --skip-confirmation, o binário pede confirmação a cada escrita no
+#    modelo (medida, tabela, relacionamento) -- mais seguro, mas trava a
+#    automação esperando um humano clicar. Com a flag, o agente escreve
+#    direto. Padrão é MANTER a confirmação (mais seguro); só pula se o
+#    usuário confirmar explicitamente.
+Write-Host ""
+Write-Host "Sem confirmação, o agente escreve no modelo (medidas, tabelas, relacionamentos) sem pedir aprovação a cada mudança." -ForegroundColor Gray
+$skipConfirmReply = Read-Host "Pular confirmação de escrita? (y/N)"
+$mcpArgs = @("--start")
+if ($skipConfirmReply -match '^(y|s|yes|sim)$') {
+    $mcpArgs += "--skip-confirmation"
+    Write-Host "[INFO] Confirmação de escrita DESLIGADA (--skip-confirmation)." -ForegroundColor Yellow
+} else {
+    Write-Host "[INFO] Confirmação de escrita MANTIDA (padrão do binário)." -ForegroundColor Gray
+}
+
+# 3. Definir a configuração do MCP
 # Nota: Dobrar as barras invertidas para o formato JSON no Windows
 $escapedExePath = $exePath.Replace("\", "\\")
 $mcpConfig = [ordered]@{
     "command" = $exePath
-    "args" = @("--start", "--skip-confirmation")
+    "args" = $mcpArgs
 }
 
-# 3. Lista de arquivos de configuração para atualizar
+# 4. Lista de arquivos de configuração para atualizar
 $configFiles = @()
 
 # Antigravity IDE
@@ -66,7 +83,7 @@ if (Test-Path "$env:LOCALAPPDATA\Packages") {
 $configFiles += "$env:APPDATA\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json"
 $configFiles += "$env:APPDATA\Code\User\globalStorage\roodev.saoudrizwan.claude-dev\settings\cline_mcp_settings.json"
 
-# 4. Funções auxiliares para conversão de JSON (compatível com PowerShell 5.1 e Core)
+# 5. Funções auxiliares para conversão de JSON (compatível com PowerShell 5.1 e Core)
 function Convert-PSCustomObjectToHashtable {
     param($InputObject)
     if ($InputObject -is [System.Management.Automation.PSCustomObject]) {
@@ -218,7 +235,7 @@ function Update-McpConfig {
     Write-Host "[SUCESSO] Configuração do MCP atualizada em: $filePath" -ForegroundColor Green
 }
 
-# 5. Função auxiliar para atualizar o config.toml do Codex (TOML, não JSON)
+# 6. Função auxiliar para atualizar o config.toml do Codex (TOML, não JSON)
 function Update-CodexTomlConfig {
     param (
         [string]$filePath,
@@ -266,7 +283,7 @@ function Update-CodexTomlConfig {
     return $true
 }
 
-# 6. Executar o Update para cada arquivo configurado (JSON)
+# 7. Executar o Update para cada arquivo configurado (JSON)
 $updatedCount = 0
 foreach ($file in $configFiles) {
     if (-not (Test-Path (Split-Path $file))) {
@@ -276,9 +293,9 @@ foreach ($file in $configFiles) {
     $updatedCount++
 }
 
-# 7. Codex (VS Code / Desktop) — config.toml separado, formato TOML
+# 8. Codex (VS Code / Desktop) — config.toml separado, formato TOML
 $codexConfigFile = "$env:USERPROFILE\.codex\config.toml"
-if (Update-CodexTomlConfig -filePath $codexConfigFile -serverKey "powerbi-modeling-mcp" -command $exePath -argsList @("--start", "--skip-confirmation")) {
+if (Update-CodexTomlConfig -filePath $codexConfigFile -serverKey "powerbi-modeling-mcp" -command $exePath -argsList $mcpArgs) {
     Write-Host "[SUCESSO] Configuração Codex atualizada em: $codexConfigFile" -ForegroundColor Green
     $updatedCount++
 }

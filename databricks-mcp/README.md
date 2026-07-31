@@ -12,24 +12,15 @@ O agente age com **exatamente** o que o token/perfil Databricks autenticado perm
 
 ---
 
-## 🚀 Como Usar com a IA (Fluxo de Trabalho)
+## 💬 Exemplos de Prompts
 
-Depois de ter o MCP configurado (veja [GUIA_DATABRICKS.md](./GUIA_DATABRICKS.md)), interaja com o agente:
+Depois de ter o MCP configurado (veja [GUIA_DATABRICKS.md](./GUIA_DATABRICKS.md)), alguns exemplos do que pedir pro agente — não é sequência obrigatória, cada um é independente:
 
-### 1. Explorar o workspace
-> *"Liste todos os catalogs e schemas que eu tenho acesso no meu workspace Databricks."*
-
-### 2. Rodar SQL
-> *"Rode uma query no warehouse pra contar quantos registros tem a tabela `vendas.transacoes_2026`."*
-
-### 3. Gerenciar jobs e pipelines
-> *"Crie um job diário às 6h que rode o notebook `/Workspace/etl/carga_diaria` e me avise se falhar."*
-
-### 4. Unity Catalog
-> *"Liste as permissões (grants) do catalog `vendas` e diga quem tem acesso de escrita."*
-
-### 5. Vector Search / RAG
-> *"Crie um índice de Vector Search sobre a tabela `docs.contratos_embeddings` e faça uma busca de similaridade pro termo 'rescisão contratual'."*
+* **Explorar o workspace**: *"Liste todos os catalogs e schemas que eu tenho acesso no meu workspace Databricks."*
+* **Rodar SQL**: *"Rode uma query no warehouse pra contar quantos registros tem a tabela `vendas.transacoes_2026`."*
+* **Gerenciar jobs e pipelines**: *"Crie um job diário às 6h que rode o notebook `/Workspace/etl/carga_diaria` e me avise se falhar."*
+* **Unity Catalog**: *"Liste as permissões (grants) do catalog `vendas` e diga quem tem acesso de escrita."*
+* **Vector Search / RAG**: *"Crie um índice de Vector Search sobre a tabela `docs.contratos_embeddings` e faça uma busca de similaridade pro termo 'rescisão contratual'."*
 
 ---
 

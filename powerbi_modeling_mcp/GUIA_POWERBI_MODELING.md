@@ -96,11 +96,12 @@ Caso prefira configurar manualmente ou precise corrigir os caminhos no arquivo J
    "powerbi-modeling-mcp": {
      "command": "<CAMINHO_ATÉ_O_EXE>",
      "args": [
-       "--start",
-       "--skip-confirmation"
+       "--start"
      ]
    }
    ```
+   > [!NOTE]
+   > Adicione `"--skip-confirmation"` no `args` só se quiser que o agente escreva no modelo sem prompt de confirmação a cada mudança. O `configurar_powerbi_modeling.ps1` pergunta isso interativamente (padrão: mantém a confirmação).
 
 ### 4. Caminhos de Arquivos de Configuração do MCP no Windows
 * **Antigravity IDE**: `%USERPROFILE%\.gemini\antigravity-ide\mcp_config.json`
@@ -116,4 +117,4 @@ Caso prefira configurar manualmente ou precise corrigir os caminhos no arquivo J
   - Certifique-se de que o Power BI Desktop está aberto e rodando em segundo plano com um arquivo carregado.
   - Verifique se você fechou e abriu o IDE completamente (apenas dar "Reload Window" não recarrega o arquivo de configuração de MCP global).
 - **Escrita cancelada sem confirmação**
-  - A flag `--skip-confirmation` é incluída automaticamente pelo script para garantir que o Agente consiga criar medidas e tabelas sem pedir aprovação pop-up a cada comando. Verifique se o JSON de configuração contém esse argumento.
+  - Se você respondeu "sim" à pergunta "Pular confirmação de escrita?" durante o `configurar.bat`, o script adiciona `--skip-confirmation` no `args`. Se respondeu "não" (ou pressionou Enter), o binário vai pedir aprovação pop-up a cada comando — comportamento esperado. Re-rode o `configurar.bat` pra trocar de escolha a qualquer momento.

@@ -6,30 +6,15 @@ Para instruções de instalação, consulte: [GUIA_POWERBI_MODELING.md](./GUIA_P
 
 ---
 
-## ⚠️ `--skip-confirmation` — sem prompt de aprovação
+## 💬 Exemplos de Prompts
 
-Este kit configura o MCP com a flag `--skip-confirmation`: o agente escreve medidas, tabelas e relacionamentos **sem pedir confirmação a cada mudança**. Isso acelera o fluxo, mas significa que uma instrução mal interpretada vira mudança real no modelo na hora. Mantenha o `.pbix`/`.pbip` versionado (git ou backup) antes de sessões longas com o agente.
+Depois de ter o MCP configurado (veja [GUIA_POWERBI_MODELING.md](./GUIA_POWERBI_MODELING.md)) e o Power BI Desktop aberto com um modelo carregado, alguns exemplos do que pedir pro agente — não é sequência obrigatória, cada um é independente:
 
----
-
-## 🚀 Como Usar com a IA (Fluxo de Trabalho)
-
-Depois de ter o MCP configurado (veja [GUIA_POWERBI_MODELING.md](./GUIA_POWERBI_MODELING.md)) e o Power BI Desktop aberto com um modelo carregado:
-
-### 1. Explorar o modelo existente
-> *"Conecte ao modelo aberto no Power BI e liste todas as tabelas, colunas e medidas existentes."*
-
-### 2. Criar medida DAX
-> *"Crie uma medida chamada 'Margem %' que calcule (Faturamento - Custo) / Faturamento, formatada como percentual com 1 casa decimal."*
-
-### 3. Relacionamentos
-> *"Crie um relacionamento entre 'Vendas'[ClienteID] e 'Dim_Cliente'[ClienteID], cardinalidade muitos-para-um, filtro de único sentido."*
-
-### 4. Calculation Groups
-> *"Crie um calculation group 'Comparativo Temporal' com itens para MTD, YTD e Ano Anterior aplicados sobre qualquer medida de base."*
-
-### 5. Validar com DAX Query
-> *"Rode uma DAX query pra conferir se a medida 'Margem %' retorna valores plausíveis pra Categoria = 'Eletrônicos'."*
+* **Explorar o modelo**: *"Conecte ao modelo aberto no Power BI e liste todas as tabelas, colunas e medidas existentes."*
+* **Criar medida DAX**: *"Crie uma medida chamada 'Margem %' que calcule (Faturamento - Custo) / Faturamento, formatada como percentual com 1 casa decimal."*
+* **Relacionamentos**: *"Crie um relacionamento entre 'Vendas'[ClienteID] e 'Dim_Cliente'[ClienteID], cardinalidade muitos-para-um, filtro de único sentido."*
+* **Calculation Groups**: *"Crie um calculation group 'Comparativo Temporal' com itens para MTD, YTD e Ano Anterior aplicados sobre qualquer medida de base."*
+* **Validar com DAX Query**: *"Rode uma DAX query pra conferir se a medida 'Margem %' retorna valores plausíveis pra Categoria = 'Eletrônicos'."*
 
 ---
 
