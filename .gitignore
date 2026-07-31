@@ -2,8 +2,5 @@
 powerbi_report_mcp/powerbi-report-mcp/node_modules/
 powerbi_report_mcp/powerbi-report-mcp/dist/
 
-# binario grande, tratar via LFS/Release depois — nao commitar por enquanto
-*.vsix
-
 # .mcp.json gerado localmente por projeto (databricks-mcp) nao deve ser versionado aqui
 .mcp.json
