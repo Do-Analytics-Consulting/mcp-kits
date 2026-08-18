@@ -8,6 +8,8 @@ O servidor é diferente do `powerbi_modeling_mcp`: este último edita o modelo a
 
 Não grave tokens, client secrets ou senhas no repositório nem em `mcp.json`. As operações que acessam o Fabric usam a identidade Microsoft Entra autenticada localmente. No VS Code, faça `Fabric: Sign in`; em outros hosts, conclua o login solicitado pelo servidor/cliente. As permissões efetivas continuam sendo as do usuário no workspace Fabric.
 
+O instalador executa um preflight com Azure CLI: verifica uma credencial para a API Fabric e abre `az login` se ela não existir. Ele só registra o MCP depois de confirmar a credencial. Quando um agente for usar `fabric-local`, deve repetir essa checagem antes de executar operações que acessam o Fabric.
+
 ## Instalação
 
 Execute `configurar_fabric_local.ps1` diretamente (agentes não devem chamar o `.bat`). O script exige Node.js 20 ou superior e registra o comando `npx -y @microsoft/fabric-mcp@latest server start --mode all` nos clientes instalados.

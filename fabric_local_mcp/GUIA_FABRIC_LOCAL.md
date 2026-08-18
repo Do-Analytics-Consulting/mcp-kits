@@ -17,6 +17,8 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 O script preserva outros servidores já registrados e cria `.bak` antes de modificar configurações existentes.
 
+O script exige Azure CLI. Se não houver uma sessão Microsoft Entra válida para `https://api.fabric.microsoft.com`, ele inicia `az login`; conclua o login no navegador. Não copie tokens para os arquivos de configuração.
+
 ## Configuração manual
 
 ```json

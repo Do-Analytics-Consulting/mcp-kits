@@ -7,6 +7,25 @@ function Assert-Node20 {
     Write-Host "[INFO] Node.js detected: v$version" -ForegroundColor Gray
 }
 
+function Assert-FabricAuthentication {
+    if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
+        throw 'Azure CLI is required for Fabric authentication. Install it and run az login, then run this installer again.'
+    }
+
+    $resource = 'https://api.fabric.microsoft.com'
+    $expiresOn = & az account get-access-token --resource $resource --query expiresOn --output tsv --only-show-errors 2>$null
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($expiresOn)) {
+        Write-Host '[INFO] Azure CLI is not authenticated for Fabric. Starting az login...' -ForegroundColor Cyan
+        & az login --output none --only-show-errors
+        if ($LASTEXITCODE -ne 0) { throw 'Azure login was not completed. Fabric MCP was not registered.' }
+        $expiresOn = & az account get-access-token --resource $resource --query expiresOn --output tsv --only-show-errors 2>$null
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($expiresOn)) {
+            throw 'Azure login completed, but a Fabric access token could not be acquired. Verify tenant access and workspace permissions.'
+        }
+    }
+    Write-Host '[OK] Microsoft Entra credential for Fabric is available.' -ForegroundColor Green
+}
+
 function Convert-PSCustomObjectToHashtable($InputObject) {
     if ($InputObject -is [Management.Automation.PSCustomObject]) {
         $result = @{}
@@ -75,6 +94,7 @@ function Update-CodexConfig([string]$path) {
 }
 
 Assert-Node20
+Assert-FabricAuthentication
 $files = @(
     "$env:USERPROFILE\.gemini\config\mcp_config.json",
     "$env:USERPROFILE\.gemini\antigravity-ide\mcp_config.json",
