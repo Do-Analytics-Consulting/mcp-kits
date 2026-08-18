@@ -39,7 +39,9 @@ function Assert-FabricAuthentication {
     $expiresOn = & az account get-access-token --resource $resource --query expiresOn --output tsv --only-show-errors 2>$null
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($expiresOn)) {
         Write-Host '[INFO] Azure CLI is not authenticated for Fabric. Starting az login...' -ForegroundColor Cyan
-        & az login --output none --only-show-errors
+        # Fabric users can have tenant/workspace access without an Azure
+        # subscription, so keep tenant-level credentials after sign-in.
+        & az login --allow-no-subscriptions --output none --only-show-errors
         if ($LASTEXITCODE -ne 0) { throw 'Azure login was not completed. Fabric MCP was not registered.' }
         $expiresOn = & az account get-access-token --resource $resource --query expiresOn --output tsv --only-show-errors 2>$null
         if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($expiresOn)) {
