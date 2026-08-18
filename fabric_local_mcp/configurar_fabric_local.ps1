@@ -1,10 +1,54 @@
 # Registers Fabric MCP Local without storing credentials.
+param([switch]$InstallAzureCli)
+
 $ErrorActionPreference = 'Stop'
 
 function Assert-Node20 {
     try { $version = (& node --version).Trim().TrimStart('v') } catch { throw 'Node.js 20+ is required.' }
     if ([version]$version -lt [version]'20.0.0') { throw "Node.js 20+ is required; found $version." }
     Write-Host "[INFO] Node.js detected: v$version" -ForegroundColor Gray
+}
+
+function Refresh-ProcessPath {
+    $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $env:Path = "$machinePath;$userPath;$env:Path"
+}
+
+function Ensure-AzureCli {
+    if (Get-Command az -ErrorAction SilentlyContinue) { return }
+    if (-not $InstallAzureCli) {
+        throw 'Azure CLI is required. After explicit approval, rerun this installer with -InstallAzureCli to install it via winget.'
+    }
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw 'winget is unavailable. Install Azure CLI manually, run az login, then run this installer again.'
+    }
+
+    Write-Host '[INFO] Installing Azure CLI with winget...' -ForegroundColor Cyan
+    & winget install --id Microsoft.AzureCLI --exact --source winget --accept-source-agreements --accept-package-agreements
+    if ($LASTEXITCODE -ne 0) { throw 'Azure CLI installation failed. Fabric MCP was not registered.' }
+    Refresh-ProcessPath
+    if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
+        throw 'Azure CLI was installed but is not available in this process. Open a new terminal and run this installer again.'
+    }
+}
+
+function Assert-FabricAuthentication {
+    Ensure-AzureCli
+    $resource = 'https://api.fabric.microsoft.com'
+    $expiresOn = & az account get-access-token --resource $resource --query expiresOn --output tsv --only-show-errors 2>$null
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($expiresOn)) {
+        Write-Host '[INFO] Azure CLI is not authenticated for Fabric. Starting az login...' -ForegroundColor Cyan
+        # Fabric users can have tenant/workspace access without an Azure
+        # subscription, so keep tenant-level credentials after sign-in.
+        & az login --allow-no-subscriptions --output none --only-show-errors
+        if ($LASTEXITCODE -ne 0) { throw 'Azure login was not completed. Fabric MCP was not registered.' }
+        $expiresOn = & az account get-access-token --resource $resource --query expiresOn --output tsv --only-show-errors 2>$null
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($expiresOn)) {
+            throw 'Azure login completed, but a Fabric access token could not be acquired. Verify tenant access and workspace permissions.'
+        }
+    }
+    Write-Host '[OK] Microsoft Entra credential for Fabric is available.' -ForegroundColor Green
 }
 
 function Convert-PSCustomObjectToHashtable($InputObject) {
@@ -75,6 +119,7 @@ function Update-CodexConfig([string]$path) {
 }
 
 Assert-Node20
+Assert-FabricAuthentication
 $files = @(
     "$env:USERPROFILE\.gemini\config\mcp_config.json",
     "$env:USERPROFILE\.gemini\antigravity-ide\mcp_config.json",
