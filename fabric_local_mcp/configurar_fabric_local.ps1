@@ -1,10 +1,10 @@
-# Registra o Fabric MCP Local sem armazenar credenciais.
-$ErrorActionPreference = "Stop"
+# Registers Fabric MCP Local without storing credentials.
+$ErrorActionPreference = 'Stop'
 
 function Assert-Node20 {
-    try { $version = (& node --version).Trim().TrimStart('v') } catch { throw "Node.js 20+ é obrigatório. Instale-o antes de continuar." }
-    if ([version]$version -lt [version]'20.0.0') { throw "Node.js 20+ é obrigatório; encontrado $version." }
-    Write-Host "[INFO] Node.js detectado: v$version" -ForegroundColor Gray
+    try { $version = (& node --version).Trim().TrimStart('v') } catch { throw 'Node.js 20+ is required.' }
+    if ([version]$version -lt [version]'20.0.0') { throw "Node.js 20+ is required; found $version." }
+    Write-Host "[INFO] Node.js detected: v$version" -ForegroundColor Gray
 }
 
 function Convert-PSCustomObjectToHashtable($InputObject) {
@@ -19,11 +19,25 @@ function Convert-PSCustomObjectToHashtable($InputObject) {
     return $InputObject
 }
 
+function ConvertFrom-JsonSafe([string]$content) {
+    try {
+        return Convert-PSCustomObjectToHashtable (ConvertFrom-Json $content -ErrorAction Stop)
+    } catch {
+        # Windows PowerShell rejects valid JSON with keys that differ only by
+        # case. This fallback preserves those configurations.
+        Add-Type -AssemblyName System.Web.Extensions
+        $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+        $serializer.MaxJsonLength = [int]::MaxValue
+        $serializer.RecursionLimit = 1000
+        return $serializer.DeserializeObject($content)
+    }
+}
+
 function Read-Config([string]$path) {
     if (-not (Test-Path $path)) { return @{ mcpServers = @{} } }
     $text = [IO.File]::ReadAllText($path)
     if (-not $text.Trim()) { return @{ mcpServers = @{} } }
-    try { $value = Convert-PSCustomObjectToHashtable (ConvertFrom-Json $text -ErrorAction Stop) } catch { throw "JSON inválido em $path. Nenhum arquivo foi sobrescrito." }
+    try { $value = ConvertFrom-JsonSafe $text } catch { throw "Invalid JSON in $path. The file was not overwritten." }
     if (-not $value.ContainsKey('mcpServers') -or $value.mcpServers -isnot [Collections.IDictionary]) { $value.mcpServers = @{} }
     return $value
 }
@@ -34,8 +48,8 @@ function Update-JsonConfig([string]$path) {
     if (Test-Path $path) { Copy-Item $path "$path.bak" -Force }
     $config = Read-Config $path
     $config.mcpServers['fabric-local'] = @{ command = 'npx'; args = @('-y', '@microsoft/fabric-mcp@latest', 'server', 'start', '--mode', 'all') }
-    [IO.File]::WriteAllText($path, ($config | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
-    Write-Host "[OK] Atualizado: $path" -ForegroundColor Green
+    [IO.File]::WriteAllText($path, ($config | ConvertTo-Json -Depth 100), [Text.UTF8Encoding]::new($false))
+    Write-Host "[OK] Updated: $path" -ForegroundColor Green
     return $true
 }
 
@@ -51,9 +65,12 @@ function Update-CodexConfig([string]$path) {
         if (-not $skip) { $result.Add($line) }
     }
     while ($result.Count -and -not $result[$result.Count - 1].Trim()) { $result.RemoveAt($result.Count - 1) }
-    $result.Add(''); $result.Add('[mcp_servers.fabric-local]'); $result.Add("command = 'npx'"); $result.Add("args = ['-y', '@microsoft/fabric-mcp@latest', 'server', 'start', '--mode', 'all']")
+    $result.Add('')
+    $result.Add('[mcp_servers.fabric-local]')
+    $result.Add("command = 'npx'")
+    $result.Add("args = ['-y', '@microsoft/fabric-mcp@latest', 'server', 'start', '--mode', 'all']")
     [IO.File]::WriteAllText($path, (($result -join "`r`n") + "`r`n"), [Text.UTF8Encoding]::new($false))
-    Write-Host "[OK] Atualizado: $path" -ForegroundColor Green
+    Write-Host "[OK] Updated: $path" -ForegroundColor Green
     return $true
 }
 
@@ -68,4 +85,4 @@ $files = @(
 )
 $count = @($files | ForEach-Object { if (Update-JsonConfig $_) { $_ } }).Count
 if (Update-CodexConfig "$env:USERPROFILE\.codex\config.toml") { $count++ }
-Write-Host "[OK] Fabric MCP Local registrado em $count configuração(ões)." -ForegroundColor Green
+Write-Host "[OK] Fabric MCP Local registered in $count configuration(s)." -ForegroundColor Green
