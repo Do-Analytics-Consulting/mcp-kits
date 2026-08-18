@@ -19,6 +19,14 @@ O script preserva outros servidores já registrados e cria `.bak` antes de modif
 
 O script exige Azure CLI. Se não houver uma sessão Microsoft Entra válida para `https://api.fabric.microsoft.com`, ele inicia `az login`; conclua o login no navegador. Não copie tokens para os arquivos de configuração.
 
+Se `az` não estiver instalado, obtenha aprovação explícita e execute:
+
+```powershell
+.\configurar_fabric_local.ps1 -InstallAzureCli
+```
+
+O script instala Azure CLI via `winget`, abre `az login` e só então registra o MCP. Agentes devem usar essa opção apenas depois de receber a aprovação para instalar software no computador.
+
 ## Configuração manual
 
 ```json

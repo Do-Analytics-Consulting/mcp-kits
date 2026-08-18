@@ -1,4 +1,6 @@
 # Registers Fabric MCP Local without storing credentials.
+param([switch]$InstallAzureCli)
+
 $ErrorActionPreference = 'Stop'
 
 function Assert-Node20 {
@@ -7,11 +9,32 @@ function Assert-Node20 {
     Write-Host "[INFO] Node.js detected: v$version" -ForegroundColor Gray
 }
 
-function Assert-FabricAuthentication {
-    if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
-        throw 'Azure CLI is required for Fabric authentication. Install it and run az login, then run this installer again.'
+function Refresh-ProcessPath {
+    $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $env:Path = "$machinePath;$userPath;$env:Path"
+}
+
+function Ensure-AzureCli {
+    if (Get-Command az -ErrorAction SilentlyContinue) { return }
+    if (-not $InstallAzureCli) {
+        throw 'Azure CLI is required. After explicit approval, rerun this installer with -InstallAzureCli to install it via winget.'
+    }
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw 'winget is unavailable. Install Azure CLI manually, run az login, then run this installer again.'
     }
 
+    Write-Host '[INFO] Installing Azure CLI with winget...' -ForegroundColor Cyan
+    & winget install --id Microsoft.AzureCLI --exact --source winget --accept-source-agreements --accept-package-agreements
+    if ($LASTEXITCODE -ne 0) { throw 'Azure CLI installation failed. Fabric MCP was not registered.' }
+    Refresh-ProcessPath
+    if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
+        throw 'Azure CLI was installed but is not available in this process. Open a new terminal and run this installer again.'
+    }
+}
+
+function Assert-FabricAuthentication {
+    Ensure-AzureCli
     $resource = 'https://api.fabric.microsoft.com'
     $expiresOn = & az account get-access-token --resource $resource --query expiresOn --output tsv --only-show-errors 2>$null
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($expiresOn)) {
