@@ -15,6 +15,8 @@ Kits de instalação para MCPs (Model Context Protocol) do ecossistema **Power B
 | [`databricks-mcp/`](./databricks-mcp/) | MCP do Databricks (Python venv, via AI Dev Kit) | **Por projeto** — grava `.mcp.json` na raiz do repo | `uv`, Databricks CLI, [AI Dev Kit](https://github.com/databricks-solutions/ai-dev-kit) instalado (`~/.ai-dev-kit`), perfil autenticado |
 | [`powerbi_modeling_mcp/`](./powerbi_modeling_mcp/) | MCP de modelagem (DAX, tabelas, relacionamentos) | **Global** — config do IDE | Power BI Desktop, IDE (Antigravity/VS Code) — extensão instala sozinha do Marketplace se faltar |
 | [`powerbi_report_mcp/`](./powerbi_report_mcp/) | MCP de relatórios PBIR (`visual.json`, páginas, temas) | **Global** | Node.js ≥18, npm, Git, Power BI Desktop com preview PBIR ativo |
+| [`fabric_local_mcp/`](./fabric_local_mcp/) | MCP local do Fabric (documentação, OneLake e criação de itens) | **Global** | Node.js ≥20, conta Entra com acesso ao Fabric |
+| [`fabric_core_mcp/`](./fabric_core_mcp/) | MCP remoto Core do Fabric (workspaces, itens, permissões e pastas) | **Global** | Conta Entra com acesso ao Fabric; cliente com HTTP/OAuth |
 
 ## Como usar cada kit
 
@@ -44,3 +46,4 @@ Uso interno. Cada MCP tem sua própria licença upstream:
 - `powerbi-modeling-mcp` — Microsoft (MIT).
 - `powerbi-report-mcp` — ver repo oficial (`jonathan-pap/powerbi-report-mcp`).
 - `databricks-mcp-server` — ver [databricks-solutions/ai-dev-kit](https://github.com/databricks-solutions/ai-dev-kit).
+- `fabric-mcp` e `Fabric Core MCP Server` — Microsoft.
