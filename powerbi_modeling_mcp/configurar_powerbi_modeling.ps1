@@ -313,26 +313,54 @@ function Update-CodexTomlConfig {
 
     $lines = if ($content) { $content -split "`r?`n" } else { @() }
     $escapedKey = [regex]::Escape($serverKey)
-    $sectionHeaderPattern = "^\[mcp_servers\.$escapedKey(\..+)?\]$"
+    $mainSectionHeaderPattern = "^\[mcp_servers\.$escapedKey\]$"
+    $subsectionHeaderPattern = "^\[mcp_servers\.$escapedKey\..+\]$"
     $newLines = New-Object System.Collections.Generic.List[string]
-    $skipping = $false
+    $skippingMainSectionBody = $false
+    $mainSectionWritten = $false
+    $argsToml = ($argsList | ForEach-Object { "'$_'" }) -join ", "
     foreach ($line in $lines) {
         if ($line -match "^\[") {
-            $skipping = ($line -match $sectionHeaderPattern)
+            if ($line -match $mainSectionHeaderPattern) {
+                if (-not $mainSectionWritten) {
+                    [void]$newLines.Add("[mcp_servers.$serverKey]")
+                    [void]$newLines.Add("command = '$command'")
+                    [void]$newLines.Add("args = [$argsToml]")
+                    $mainSectionWritten = $true
+                }
+                $skippingMainSectionBody = $true
+                continue
+            }
+
+            if ($skippingMainSectionBody) {
+                $skippingMainSectionBody = $false
+            }
+
+            # A TOML parent table must appear before a child table. If an old
+            # config only has a child section, insert the server section here
+            # rather than appending it after the child.
+            if (-not $mainSectionWritten -and $line -match $subsectionHeaderPattern) {
+                [void]$newLines.Add("[mcp_servers.$serverKey]")
+                [void]$newLines.Add("command = '$command'")
+                [void]$newLines.Add("args = [$argsToml]")
+                [void]$newLines.Add("")
+                $mainSectionWritten = $true
+            }
         }
-        if (-not $skipping) {
+        if (-not $skippingMainSectionBody) {
             [void]$newLines.Add($line)
         }
     }
-    while ($newLines.Count -gt 0 -and $newLines[$newLines.Count - 1].Trim() -eq "") {
-        $newLines.RemoveAt($newLines.Count - 1)
-    }
 
-    $argsToml = ($argsList | ForEach-Object { "'$_'" }) -join ", "
-    [void]$newLines.Add("")
-    [void]$newLines.Add("[mcp_servers.$serverKey]")
-    [void]$newLines.Add("command = '$command'")
-    [void]$newLines.Add("args = [$argsToml]")
+    if (-not $mainSectionWritten) {
+        while ($newLines.Count -gt 0 -and $newLines[$newLines.Count - 1].Trim() -eq "") {
+            $newLines.RemoveAt($newLines.Count - 1)
+        }
+        if ($newLines.Count -gt 0) { [void]$newLines.Add("") }
+        [void]$newLines.Add("[mcp_servers.$serverKey]")
+        [void]$newLines.Add("command = '$command'")
+        [void]$newLines.Add("args = [$argsToml]")
+    }
 
     $finalContent = ($newLines -join "`r`n") + "`r`n"
     $utf8NoBOM = New-Object System.Text.UTF8Encoding($false)
