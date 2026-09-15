@@ -1,7 +1,7 @@
 # MCP Installer Hardening Tasks
 
 **Design**: `.specs/features/mcp-installers-hardening/design.md`
-**Status**: Partial — upstream Report test scripts missing
+**Status**: Done
 
 ## Execution Plan
 
@@ -68,7 +68,7 @@ working tree.
 | --- | --- | --- |
 | T1 | Done | Pester: 3 passed; TOML subsections preserved in temporary configs. |
 | T2 | Done | Pester: 2 passed; default registration has no `az login` path. |
-| T3 | Partial | Pester: 2 passed; `npm ci`, build, and npm audit passed with 0 vulnerabilities. `npm run test:all` is blocked because the checkout lacks `scripts/audit-skill-coverage.js` and other scripts declared by `package.json`. |
+| T3 | Done | Pester: 4 passed; versioned scripts and PBIR fixture restored from upstream v0.9.6. `npm ci`, full test suite, build, and npm audit passed with 0 vulnerabilities. |
 | T4 | Done | Pester: 3 passed; pinned v0.2.0 SHA and project-artifact declaration validated. |
 
 ## Validation Checks
