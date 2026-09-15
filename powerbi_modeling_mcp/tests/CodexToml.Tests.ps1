@@ -66,3 +66,15 @@ PBI_MODELING_LOG = 'verbose'
         $content | Should Match "PBI_MODELING_LOG = 'verbose'"
     }
 }
+
+Describe 'Modeling extension installation' {
+    It 'uses the official Marketplace flow and validates the executable before registration' {
+        $source = Get-Content $scriptPath -Raw
+        $source | Should Match 'function Install-ModelingExtension'
+        $source | Should Match '--install-extension \$extensionId --force'
+        $source | Should Match 'marketplace\.visualstudio\.com/_apis/public/gallery/publishers/analysis-services/vsextensions/powerbi-modeling-mcp/latest/vspackage'
+        $source | Should Match 'Invoke-WebRequest'
+        $source | Should Match '\$LASTEXITCODE -eq 0'
+        $source | Should Match 'Get-Item -LiteralPath \$exe\)\.Length -gt 0'
+    }
+}

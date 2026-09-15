@@ -10,10 +10,8 @@
 # diferentes. O mesmo vale pra Claude Desktop / Cline / Roo Code, que não têm
 # noção de ".mcp.json do projeto atual" — por isso não são tocados aqui.
 #
-# Quem roda isso é o agente de IA na maioria das vezes (chamando o .ps1
-# direto, sem humano no teclado) -- por isso -DatabricksProfile existe como
-# atalho sem pergunta, e a pergunta interativa só dispara se detectar console
-# de verdade.
+# Quem roda isso é o agente de IA na maioria das vezes. O perfil é obrigatório
+# para impedir que projetos de clientes diferentes usem DEFAULT por acidente.
 
 param(
     [string]$DatabricksProfile = "",
@@ -26,33 +24,15 @@ $AiDevKitUrl = "https://github.com/databricks-solutions/ai-dev-kit.git"
 $AiDevKitTag = "v0.2.0"
 $AiDevKitCommit = "2d83988712cb87a782e136c0abe3df421156af2c"
 
-function Test-Interactive {
-    try {
-        $host.UI.RawUI.KeyAvailable | Out-Null
-        return $true
-    } catch {
-        return $false
-    }
-}
-
 Write-Host "===============================================" -ForegroundColor Cyan
 Write-Host "Configurando Databricks MCP (via instalador oficial)..." -ForegroundColor Cyan
 Write-Host "===============================================" -ForegroundColor Cyan
 
-# 1. Obter o perfil do Databricks do usuário
-$defaultProfile = "DEFAULT"
-if ($DatabricksProfile) {
-    $profileName = $DatabricksProfile
-} elseif (Test-Interactive) {
-    Write-Host "Para configurar o Databricks MCP, precisamos saber qual perfil do Databricks CLI usar." -ForegroundColor Gray
-    $profileName = Read-Host "Digite o perfil do Databricks (Pressione Enter para usar '$defaultProfile')"
-    if ([string]::IsNullOrWhiteSpace($profileName)) {
-        $profileName = $defaultProfile
-    }
-} else {
-    $profileName = $defaultProfile
-    Write-Host "[INFO] Rodando sem console interativo: usando perfil '$defaultProfile'. Passe -DatabricksProfile <nome> pra especificar outro." -ForegroundColor Gray
+# 1. Obter o perfil Databricks isolado por cliente/ambiente.
+if ([string]::IsNullOrWhiteSpace($DatabricksProfile)) {
+    throw "-DatabricksProfile é obrigatório. Use um perfil por cliente e ambiente, por exemplo: northwind-retail-demo-dev."
 }
+$profileName = $DatabricksProfile.Trim()
 
 # 2. Obter a revisão revisada do AI Dev Kit oficial. Nunca usar main/pull:
 #    uma mudança upstream deve entrar por PR com novo tag e SHA revisados.

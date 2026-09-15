@@ -22,7 +22,7 @@ Antes de começar, certifique-se de ter:
 ## 🚀 Passo a Passo (Humano)
 
 ### Passo 1: Instalar a Extensão no seu IDE
-O MCP de modelagem usa um binário nativo compilado, distribuído como extensão no **VS Code Marketplace** (publisher `analysis-services`, id `powerbi-modeling-mcp`). Não precisa baixar `.vsix` nenhum — o `configurar.bat` já instala sozinho se não achar a extensão. Se preferir instalar manualmente antes:
+O MCP de modelagem usa um binário nativo compilado, distribuído como extensão no **VS Code Marketplace** (publisher `analysis-services`, id `powerbi-modeling-mcp`). O instalador tenta primeiro a Marketplace por ID; se a CLI não materializar a extensão, usa o VSIX oficial da mesma Marketplace. Não use executável avulso.
 
 #### No Antigravity IDE ou VS Code:
 1. Abra o IDE.
@@ -35,7 +35,7 @@ O MCP de modelagem usa um binário nativo compilado, distribuído como extensão
 ### Passo 2: Executar o Script de Automação
 1. Vá até a pasta deste kit (`powerbi_modeling_mcp`).
 2. **Dê um duplo clique no arquivo `configurar.bat`.**
-3. O script PowerShell procura a extensão já instalada; se não achar, instala sozinho via `code --install-extension` (ou `antigravity --install-extension`), e adiciona a configuração `"powerbi-modeling-mcp"` nos seus arquivos de configuração globais de forma 100% segura (sem apagar outras configurações existentes).
+3. O script PowerShell procura a extensão já instalada; se não achar, instala sozinho via Marketplace (com fallback VSIX oficial), valida o `powerbi-modeling-mcp.exe` e só então adiciona a configuração `"powerbi-modeling-mcp"` nos seus arquivos de configuração globais.
 4. Pressione qualquer tecla para fechar a janela ao ver a mensagem de sucesso.
 
 ---
@@ -55,7 +55,7 @@ O MCP de modelagem usa um binário nativo compilado, distribuído como extensão
 Se você é o **Agente CLI da máquina** (ex: Claude Code, Antigravity CLI, etc.), siga estas instruções para automatizar a configuração do Power BI Modeling MCP:
 
 ### 1. Instalação da Extensão via Linha de Comando (Caso não esteja instalada)
-Instala direto do Marketplace, por ID — sem precisar de arquivo `.vsix`:
+Instala direto do Marketplace, por ID. O script usa automaticamente o VSIX oficial como fallback se a extensão não aparecer no disco:
 * **No VS Code**:
   ```bash
   code --install-extension analysis-services.powerbi-modeling-mcp
