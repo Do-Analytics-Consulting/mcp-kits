@@ -58,9 +58,9 @@ Como os caminhos de execução do Python e scripts do MCP no arquivo `.mcp.json`
 - **Linha de Comando / Agente de IA:**
   Execute o script PowerShell diretamente da raiz do projeto:
   ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\databricks-mcp\configurar_databricks.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\databricks-mcp\configurar_databricks.ps1 -DatabricksProfile northwind-retail-demo-dev
   ```
-  *(O script solicitará o perfil do Databricks no terminal)*
+  *(Informe sempre um perfil por cliente e ambiente.)*
 
 ### Passo 4: Abrir o IDE ou Agente CLI e Testar
 1. Abra o seu IDE (como Antigravity ou VS Code) **a partir da pasta raiz do projeto**, ou inicie o seu agente CLI (como o **Claude Code** rodando o comando `claude` no terminal na raiz do projeto). *Abrir o IDE ou rodar o agente CLI fora da raiz do projeto fará com que o `.mcp.json` local não seja detectado.*
@@ -99,7 +99,7 @@ Copie a pasta `databricks-mcp` deste kit para a **raiz do seu novo projeto** e e
 - **Linha de Comando / Agente de IA:**
   Execute o script PowerShell diretamente da raiz do projeto:
   ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\databricks-mcp\configurar_databricks.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\databricks-mcp\configurar_databricks.ps1 -DatabricksProfile northwind-retail-demo-dev
   ```
 
 ### Passo 5: Revisar artefatos por projeto
@@ -137,9 +137,9 @@ databricks auth login --host https://SEU-WORKSPACE.cloud.databricks.com --profil
 ### 2. Rodar Script de Calibração (Local ao Projeto)
 Para atualizar ou criar automaticamente o arquivo `.mcp.json` na raiz do projeto com o caminho do ambiente virtual python da sua máquina, execute:
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\databricks-mcp\configurar_databricks.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\databricks-mcp\configurar_databricks.ps1 -DatabricksProfile SEU_PERFIL
 ```
-*(Nota: com console interativo, o script pergunta o perfil; sem console interativo, usa `DEFAULT` automaticamente, sem travar. Se você é o agente e já sabe o perfil, passe direto — sem pergunta nenhuma:)*
+*(O perfil é obrigatório para evitar que clientes diferentes compartilhem `DEFAULT`.)*
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\databricks-mcp\configurar_databricks.ps1 -DatabricksProfile SEU_PERFIL
 ```

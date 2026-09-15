@@ -44,21 +44,52 @@ function Find-ModelingMcpExe {
     return ($withVersion | Sort-Object Version -Descending | Select-Object -First 1).Path
 }
 
+function Get-ModelingExtensionClients {
+    $clients = @()
+    foreach ($name in @("code", "antigravity")) {
+        $command = Get-Command $name -ErrorAction SilentlyContinue
+        if ($command) { $clients += $command.Source }
+    }
+    return $clients
+}
+
+function Install-ModelingExtension {
+    $clients = Get-ModelingExtensionClients
+    foreach ($client in $clients) {
+        Write-Host "[INFO] Instalando via $client..." -ForegroundColor Cyan
+        & $client --install-extension $extensionId --force
+        if ($LASTEXITCODE -eq 0) {
+            $exe = Find-ModelingMcpExe
+            if ($exe -and (Get-Item -LiteralPath $exe).Length -gt 0) { return $exe }
+        }
+    }
+
+    if ($clients.Count -eq 0) { return $null }
+    $vsixPath = Join-Path ([IO.Path]::GetTempPath()) "powerbi-modeling-mcp-$([guid]::NewGuid()).vsix"
+    try {
+        Write-Host "[INFO] Tentando o pacote VSIX oficial da Marketplace..." -ForegroundColor Cyan
+        Invoke-WebRequest -Uri "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/analysis-services/vsextensions/powerbi-modeling-mcp/latest/vspackage" -OutFile $vsixPath
+        if (-not (Test-Path -LiteralPath $vsixPath) -or (Get-Item -LiteralPath $vsixPath).Length -eq 0) {
+            throw "A Marketplace não retornou um VSIX válido."
+        }
+        foreach ($client in $clients) {
+            & $client --install-extension $vsixPath --force
+            if ($LASTEXITCODE -eq 0) {
+                $exe = Find-ModelingMcpExe
+                if ($exe -and (Get-Item -LiteralPath $exe).Length -gt 0) { return $exe }
+            }
+        }
+    } finally {
+        Remove-Item -LiteralPath $vsixPath -Force -ErrorAction SilentlyContinue
+    }
+    return $null
+}
+
 $exePath = Find-ModelingMcpExe
 
 if ($null -eq $exePath) {
     Write-Host "[AVISO] Executável não encontrado. Tentando instalar '$extensionId' do Marketplace..." -ForegroundColor Yellow
-
-    if (Get-Command code -ErrorAction SilentlyContinue) {
-        Write-Host "[INFO] Instalando via VS Code..." -ForegroundColor Cyan
-        & code --install-extension $extensionId
-    }
-    if (Get-Command antigravity -ErrorAction SilentlyContinue) {
-        Write-Host "[INFO] Instalando via Antigravity..." -ForegroundColor Cyan
-        & antigravity --install-extension $extensionId
-    }
-
-    $exePath = Find-ModelingMcpExe
+    $exePath = Install-ModelingExtension
 }
 
 if ($null -eq $exePath) {

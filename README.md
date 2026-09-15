@@ -3,7 +3,7 @@
 Kits de instalação para MCPs (Model Context Protocol) do ecossistema **Power BI** e **Databricks**. Cada kit é self-contained: roda o `configurar.bat` (ou o `.ps1` equivalente) e o MCP fica registrado nos clientes MCP compatíveis instalados na máquina (Antigravity IDE, Claude Desktop, Claude Code, Cline, Roo Code, **Codex** — VS Code ou Desktop).
 
 > [!NOTE]
-> Suporte a **Codex** (`~/.codex/config.toml`, formato TOML) vale para os 2 kits **globais** (`powerbi_modeling_mcp`, `powerbi_report_mcp`). `databricks-mcp` é por-projeto (perfil Databricks varia por projeto) e a config do Codex é global única — por isso não é escrita automaticamente lá, ver nota no `GUIA_DATABRICKS.md`.
+> Suporte a **Codex** usa `~/.codex/config.toml` para os 2 kits **globais** (`powerbi_modeling_mcp`, `powerbi_report_mcp`). `databricks-mcp` é por-projeto e grava `.codex/config.toml` dentro do checkout, preservando o perfil específico de cada cliente e ambiente.
 
 > [!NOTE]
 > **Modos de invocação**: `configurar.bat` é conveniência de duplo-clique para humanos — só chama `powershell -File configurar_*.ps1`. **Agentes de IA devem invocar o `.ps1` diretamente**, sem precisar do `.bat`.

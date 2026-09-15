@@ -15,6 +15,13 @@ Describe 'Databricks installer hardening' {
         $source | Should Match 'DEVKIT_SCOPE = "project"'
     }
 
+    It 'requires an explicit named Databricks profile' {
+        $source = Get-Content (Join-Path $PSScriptRoot '..\configurar_databricks.ps1') -Raw
+        $source | Should Match 'DatabricksProfile é obrigatório'
+        $source | Should Not Match '\$defaultProfile = "DEFAULT"'
+        $source | Should Not Match 'using profile ''\$defaultProfile'''
+    }
+
     It 'defaults the project registration to Codex only' {
         $source = Get-Content (Join-Path $PSScriptRoot '..\configurar_databricks.ps1') -Raw
         $source | Should Match '\[string\]\$Client = "codex"'
