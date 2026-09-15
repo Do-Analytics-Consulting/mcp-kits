@@ -16,7 +16,9 @@
 # de verdade.
 
 param(
-    [string]$DatabricksProfile = ""
+    [string]$DatabricksProfile = "",
+    [ValidateSet("codex", "all")]
+    [string]$Client = "codex"
 )
 
 $ErrorActionPreference = "Stop"
@@ -101,7 +103,8 @@ Write-Host "[INFO] Registrando MCP no projeto: $projectRoot" -ForegroundColor Gr
 $env:DEVKIT_SCOPE = "project"
 Push-Location $projectRoot
 try {
-    & $mcpInstallScript -Profile_ $profileName -Tools "claude,codex,cursor,copilot,gemini,opencode,kiro" -Silent
+    $tools = if ($Client -eq "all") { "claude,codex,cursor,copilot,gemini,opencode,kiro" } else { "codex" }
+    & $mcpInstallScript -Profile_ $profileName -Tools $tools -Silent
     $exitCode = $LASTEXITCODE
 } finally {
     Pop-Location
@@ -112,6 +115,6 @@ if ($exitCode -ne 0) {
     Exit 1
 }
 
-Write-Host "[OK] Databricks MCP registrado (perfil '$profileName') para: Claude Code, Cursor, Copilot, Codex, Gemini CLI, OpenCode, Kiro." -ForegroundColor Green
+Write-Host "[OK] Databricks MCP registrado (perfil '$profileName') para: $tools." -ForegroundColor Green
 Write-Host "[INFO] Antigravity, Windsurf, Claude Desktop, Cline e Roo Code não têm escopo por-projeto — não foram tocados. Configure manualmente se precisar (perfil vai valer globalmente para todos os projetos nesses clientes)." -ForegroundColor Gray
 Write-Host "[INFO] Lembre-se de commitar o(s) arquivo(s) de config gerado(s) (.mcp.json, .cursor/mcp.json, .vscode/mcp.json, .codex/config.toml, .gemini/settings.json, opencode.json, .kiro/settings/mcp.json)." -ForegroundColor Gray

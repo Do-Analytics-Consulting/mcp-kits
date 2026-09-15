@@ -11,6 +11,12 @@ $updateFunction = $ast.Find({
 }, $true)
 
 Describe 'Update-CodexTomlConfig' {
+    It 'defaults registration to Codex only' {
+        $source = Get-Content $scriptPath -Raw
+        $source | Should Match '\[string\]\$Client = "codex"'
+        $source | Should Match 'if \(\$Client -eq "all"\)'
+    }
+
     It 'can be parsed and located in the installer' {
         @($parseErrors).Count | Should Be 0
         $updateFunction | Should Not BeNullOrEmpty

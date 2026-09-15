@@ -1,6 +1,11 @@
 ﻿# Script de Configuração - Power BI Modeling MCP
 # Este script localiza o executável do MCP de Modelagem do Power BI e o configura no Antigravity, Claude e Cline.
 
+param(
+    [ValidateSet("codex", "all")]
+    [string]$Client = "codex"
+)
+
 $ErrorActionPreference = "Stop"
 
 Write-Host "===============================================" -ForegroundColor Cyan
@@ -84,6 +89,7 @@ $mcpConfig = [ordered]@{
 
 # 4. Lista de arquivos de configuração para atualizar
 $configFiles = @()
+if ($Client -eq "all") {
 
 # Antigravity IDE
 $configFiles += "$env:USERPROFILE\.gemini\config\mcp_config.json"
@@ -108,6 +114,7 @@ if (Test-Path "$env:LOCALAPPDATA\Packages") {
 # Cline & Roo Code no VS Code
 $configFiles += "$env:APPDATA\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json"
 $configFiles += "$env:APPDATA\Code\User\globalStorage\roodev.saoudrizwan.claude-dev\settings\cline_mcp_settings.json"
+}
 
 # 5. Funções auxiliares para conversão de JSON (compatível com PowerShell 5.1 e Core)
 function Convert-PSCustomObjectToHashtable {

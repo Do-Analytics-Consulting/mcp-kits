@@ -23,4 +23,10 @@ Describe 'Power BI Report installer hardening' {
         $fixture = Join-Path $PSScriptRoot '..\powerbi-report-mcp\evals\fixtures\sample.Report\definition\report.json'
         Test-Path $fixture | Should Be $true
     }
+
+    It 'defaults registration to Codex only' {
+        $source = Get-Content (Join-Path $PSScriptRoot '..\configurar_powerbi_report_mcp.ps1') -Raw
+        $source | Should Match '\[string\]\$Client = "codex"'
+        $source | Should Match 'if \(\$Client -eq "all"\)'
+    }
 }
