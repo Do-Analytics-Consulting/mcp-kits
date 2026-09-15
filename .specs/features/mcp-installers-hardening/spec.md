@@ -89,8 +89,7 @@ survive a re-run.
 
 | Requirement ID | Story | Status |
 | --- | --- | --- |
-| MCPH-01 | Preserve Codex server subsections | Implementing |
-| MCPH-02 | Make Fabric registration explicit and pinned | Implementing |
-| MCPH-03 | Reproduce and secure Report dependencies | Implementing |
-| MCPH-04 | Pin Databricks upstream and declare artifacts | Implementing |
-
+| MCPH-01 | Preserve Codex server subsections | Verified |
+| MCPH-02 | Make Fabric registration explicit and pinned | Verified |
+| MCPH-03 | Reproduce and secure Report dependencies | Partial: upstream test scripts missing |
+| MCPH-04 | Pin Databricks upstream and declare artifacts | Verified |

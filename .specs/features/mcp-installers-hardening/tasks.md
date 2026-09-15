@@ -1,7 +1,7 @@
 # MCP Installer Hardening Tasks
 
 **Design**: `.specs/features/mcp-installers-hardening/design.md`
-**Status**: In Progress
+**Status**: Partial — upstream Report test scripts missing
 
 ## Execution Plan
 
@@ -61,6 +61,15 @@ working tree.
 **Tests**: unit
 **Gate**: `Invoke-Pester .\databricks-mcp\tests\Installer.Tests.ps1`
 **Commit**: `fix(databricks): pin upstream installer revision`
+
+## Results
+
+| Task | Status | Evidence |
+| --- | --- | --- |
+| T1 | Done | Pester: 3 passed; TOML subsections preserved in temporary configs. |
+| T2 | Done | Pester: 2 passed; default registration has no `az login` path. |
+| T3 | Partial | Pester: 2 passed; `npm ci`, build, and npm audit passed with 0 vulnerabilities. `npm run test:all` is blocked because the checkout lacks `scripts/audit-skill-coverage.js` and other scripts declared by `package.json`. |
+| T4 | Done | Pester: 3 passed; pinned v0.2.0 SHA and project-artifact declaration validated. |
 
 ## Validation Checks
 
