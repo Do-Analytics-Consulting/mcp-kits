@@ -20,6 +20,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$AiDevKitUrl = "https://github.com/databricks-solutions/ai-dev-kit.git"
+$AiDevKitTag = "v0.2.0"
+$AiDevKitCommit = "2d83988712cb87a782e136c0abe3df421156af2c"
 
 function Test-Interactive {
     try {
@@ -49,49 +52,46 @@ if ($DatabricksProfile) {
     Write-Host "[INFO] Rodando sem console interativo: usando perfil '$defaultProfile'. Passe -DatabricksProfile <nome> pra especificar outro." -ForegroundColor Gray
 }
 
-# 2. Clonar (ou atualizar, se estiver incompleto) o AI Dev Kit oficial
+# 2. Obter a revisão revisada do AI Dev Kit oficial. Nunca usar main/pull:
+#    uma mudança upstream deve entrar por PR com novo tag e SHA revisados.
 $repoRoot = "$env:USERPROFILE\.ai-dev-kit\repo"
 $mcpInstallScript = Join-Path $repoRoot "databricks-mcp-server\mcp_install.ps1"
 $setupScript = Join-Path $repoRoot "databricks-mcp-server\setup.ps1"
 
 if (-not (Test-Path $repoRoot)) {
     Write-Host "[INFO] Clonando AI Dev Kit em $repoRoot..." -ForegroundColor Cyan
-    git clone https://github.com/databricks-solutions/ai-dev-kit.git $repoRoot
-} elseif (-not (Test-Path $mcpInstallScript)) {
-    Write-Host "[AVISO] Clone existente em $repoRoot está desatualizado (falta mcp_install.ps1). Atualizando..." -ForegroundColor Yellow
-    Push-Location $repoRoot
-    git pull origin main
-    Pop-Location
+    git clone --depth 1 --branch $AiDevKitTag --single-branch $AiDevKitUrl $repoRoot
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao obter o AI Dev Kit em $AiDevKitTag. Verifique o upstream; nenhuma ref alternativa será usada." }
+} elseif (-not (Test-Path (Join-Path $repoRoot ".git"))) {
+    throw "O caminho $repoRoot existe mas não é um clone Git do AI Dev Kit. Resolva-o manualmente antes de executar este instalador."
 } else {
-    Write-Host "[INFO] AI Dev Kit já clonado em $repoRoot." -ForegroundColor Gray
-}
-
-if (-not (Test-Path $mcpInstallScript)) {
-    Write-Host "[ERRO] mcp_install.ps1 não encontrado em $mcpInstallScript mesmo após clone/update." -ForegroundColor Red
-    Exit 1
-}
-
-# 3. Corrigir bug de encoding: o instalador oficial é UTF-8 sem BOM e usa
-#    caracteres não-ASCII (emdash, checkmark). O parser do Windows PowerShell 5.1
-#    (-File) lê arquivos sem BOM usando o codepage ANSI do sistema, corrompendo
-#    esses bytes e quebrando o parser em cascata (erro "'<' reservado para uso
-#    futuro" em torno da linha 915). Adicionar BOM UTF-8 resolve, sem alterar o
-#    conteúdo do script.
-function Add-Utf8BomIfMissing {
-    param([string]$Path)
-    if (-not (Test-Path $Path)) { return }
-    $bytes = [System.IO.File]::ReadAllBytes($Path)
-    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-        return  # BOM já presente
+    Push-Location $repoRoot
+    try {
+        $dirty = git status --porcelain
+        if ($dirty) { throw "O clone do AI Dev Kit em $repoRoot tem alterações locais. Preserve-as e atualize manualmente antes de executar este instalador." }
+        git fetch --depth 1 origin "refs/tags/$AiDevKitTag"
+        if ($LASTEXITCODE -ne 0) { throw "Não foi possível buscar a ref fixa $AiDevKitTag no upstream." }
+        git checkout --detach $AiDevKitCommit
+        if ($LASTEXITCODE -ne 0) { throw "Não foi possível selecionar o commit fixo $AiDevKitCommit." }
+    } finally {
+        Pop-Location
     }
-    $bom = [byte[]](0xEF, 0xBB, 0xBF)
-    [System.IO.File]::WriteAllBytes($Path, $bom + $bytes)
 }
 
-Add-Utf8BomIfMissing -Path $mcpInstallScript
-Add-Utf8BomIfMissing -Path $setupScript
+Push-Location $repoRoot
+try {
+    $resolvedCommit = (git rev-parse HEAD).Trim()
+} finally {
+    Pop-Location
+}
+if ($resolvedCommit -ne $AiDevKitCommit) {
+    throw "O AI Dev Kit não está no commit esperado $AiDevKitCommit (encontrado: $resolvedCommit). Abortando sem usar main."
+}
+if (-not (Test-Path $mcpInstallScript) -or -not (Test-Path $setupScript)) {
+    throw "A ref fixa $AiDevKitTag não contém os scripts MCP esperados. Reporte o bloqueio upstream; não será usada outra ref."
+}
 
-# 4. Rodar o instalador oficial em escopo por-projeto, 100% não-interativo.
+# 3. Rodar o instalador oficial em escopo por-projeto, 100% não-interativo.
 #    DEVKIT_SCOPE=project marca o escopo como explícito (pula o prompt de
 #    seleção); -Tools evita o seletor de ferramentas; -Silent evita a
 #    confirmação final. Erros (Write-Die) sempre aparecem, mesmo com -Silent.
@@ -101,7 +101,7 @@ Write-Host "[INFO] Registrando MCP no projeto: $projectRoot" -ForegroundColor Gr
 $env:DEVKIT_SCOPE = "project"
 Push-Location $projectRoot
 try {
-    & $mcpInstallScript -Profile $profileName -Tools "claude,codex,cursor,copilot,gemini,opencode,kiro" -Silent
+    & $mcpInstallScript -Profile_ $profileName -Tools "claude,codex,cursor,copilot,gemini,opencode,kiro" -Silent
     $exitCode = $LASTEXITCODE
 } finally {
     Pop-Location

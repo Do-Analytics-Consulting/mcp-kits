@@ -87,22 +87,11 @@ git commit -m "commit inicial"
 ### Passo 2: Autenticar no Databricks (Via Navegador)
 Execute o login conforme descrito no **Passo 2 do Cenário A**.
 
-### Passo 3: Executar o Instalador Oficial do Databricks
-Para baixar as habilidades (rules) do agente e configurar o servidor MCP local:
-1. Dentro da pasta raiz do seu novo projeto, execute o comando:
-   ```powershell
-   irm https://raw.githubusercontent.com/databricks-solutions/ai-dev-kit/main/install.ps1 | iex
-   ```
-2. Responda às perguntas do instalador:
-   - **Cliente de IA**: Selecione o seu cliente (ex: Cursor, Claude, VS Code).
-   - **Perfil Databricks**: Insira o perfil criado no passo 2 (ex: `SEU_PERFIL`).
-   - **Scope**: Escolha **`project`** (obrigatório para manter a configuração local).
-   - **Skills profile**: Escolha `all` (todas as regras/habilidades do agente).
-
-O instalador criará na raiz do projeto a pasta de regras `.cursor/rules/` (ou `.claude/`), o arquivo `.databricks-ai-dev-kit.yaml` e o arquivo `.mcp.json` inicial.
+### Passo 3: Usar o instalador pinado deste kit
+Não execute o instalador remoto em `main` por pipe. Copie `databricks-mcp` para a raiz do projeto e execute o PowerShell diretamente. O wrapper usa exclusivamente o AI Dev Kit `v0.2.0` no commit `2d83988712cb87a782e136c0abe3df421156af2c`; se essa ref não puder ser obtida, ele falha e reporta o upstream em vez de usar outra versão.
 
 ### Passo 4: Adicionar o Kit de Portabilidade
-Copie a pasta `databricks-mcp` deste kit para a **raiz do seu novo projeto**.
+Copie a pasta `databricks-mcp` deste kit para a **raiz do seu novo projeto** e execute:
 
 - **Interface Visual (Desenvolvedor):**
   1. **Dê um duplo clique no arquivo `configurar.bat`** localizado dentro de `databricks-mcp/`.
@@ -113,12 +102,14 @@ Copie a pasta `databricks-mcp` deste kit para a **raiz do seu novo projeto**.
   powershell -NoProfile -ExecutionPolicy Bypass -File .\databricks-mcp\configurar_databricks.ps1
   ```
 
-### Passo 5: Commitar no Git
-Para que o time use a abordagem do **Cenário A** sem refazer o setup do zero, adicione e faça commit dos seguintes arquivos:
+### Passo 5: Revisar artefatos por projeto
+O runtime compartilhado fica em `%USERPROFILE%\.ai-dev-kit\repo` e `%USERPROFILE%\.ai-dev-kit\repo\.venv`; ele é local e **não** deve ser versionado. Após a execução, revise somente os artefatos de projeto do cliente escolhido: `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.codex/config.toml`, `.gemini/settings.json`, `opencode.json` e `.kiro/settings/mcp.json` (além dos backups `.bak` criados para arquivos existentes). O script solicita esses sete clientes explicitamente; Antigravity, Windsurf, Claude Desktop, Cline e Roo Code não são alterados.
+
+Nunca adicione `%USERPROFILE%\.databrickscfg`, tokens, credenciais ou o runtime compartilhado ao Git. Antes de commitar, confirme que o perfil em cada arquivo não é secreto e que o caminho local é apropriado ao seu time.
+
+Exemplo de commit após revisão:
 ```bash
-git add .cursor/ (ou .claude/)
-git add .mcp.json
-git add .databricks-ai-dev-kit.yaml
+git add .mcp.json .cursor/mcp.json .vscode/mcp.json .codex/config.toml .gemini/settings.json opencode.json .kiro/settings/mcp.json
 git add databricks-mcp/
 git commit -m "feat: setup inicial do databricks mcp"
 git push
@@ -176,18 +167,18 @@ Caso o script falhe ou prefira gerar o arquivo de configuração `.mcp.json` na 
 
 ## 🤖 Nota sobre Codex (VS Code / Desktop)
 
-O Codex guarda config MCP em um único arquivo **global** (`%USERPROFILE%\.codex\config.toml`), diferente de Claude Code (que lê `.mcp.json` por projeto). Como o Databricks MCP precisa de um `DATABRICKS_CONFIG_PROFILE` diferente por projeto, gravar direto no `config.toml` global do Codex faria o último projeto configurado "vencer" para todos — por isso este kit **não** escreve lá automaticamente.
+Com `DEVKIT_SCOPE=project`, a ref pinada grava `.codex/config.toml` **dentro do projeto**, não `%USERPROFILE%\.codex\config.toml`. Isso mantém o `DATABRICKS_CONFIG_PROFILE` isolado por projeto. Revise o arquivo gerado antes de commitar; não copie essa seção para a configuração global a menos que você queira deliberadamente um perfil único.
 
-Se for usar Databricks MCP com Codex, adicione manualmente a seção correspondente ao projeto ativo no momento:
+A seção gerada tem este formato:
 ```toml
 [mcp_servers.databricks]
-command = 'C:\Users\<SEU_USUARIO>\.ai-dev-kit\.venv\Scripts\python.exe'
+command = 'C:\Users\<SEU_USUARIO>\.ai-dev-kit\repo\.venv\Scripts\python.exe'
 args = ['C:\Users\<SEU_USUARIO>\.ai-dev-kit\repo\databricks-mcp-server\run_server.py']
 
 [mcp_servers.databricks.env]
 DATABRICKS_CONFIG_PROFILE = "<SEU_PERFIL>"
 ```
-Troque manualmente ao alternar de projeto/perfil.
+O caminho continua local, portanto cada desenvolvedor deve executar o instalador no seu checkout.
 
 ---
 

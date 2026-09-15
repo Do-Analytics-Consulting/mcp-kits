@@ -38,7 +38,7 @@ O servidor registra **44 ferramentas** (a maioria *action-dispatch*: você passa
 * **Lakebase**: `manage_lakebase_database`, `manage_lakebase_branch`, `manage_lakebase_sync`, `generate_lakebase_credential`
 * **Apps**: `manage_app`
 
-Catálogo completo: [databricks-mcp-server/README.md](https://github.com/databricks-solutions/ai-dev-kit/tree/main/databricks-mcp-server#available-tools)
+Catálogo completo da ref usada pelo instalador: [databricks-mcp-server/README.md](https://github.com/databricks-solutions/ai-dev-kit/tree/v0.2.0/databricks-mcp-server#available-tools)
 
 ---
 
