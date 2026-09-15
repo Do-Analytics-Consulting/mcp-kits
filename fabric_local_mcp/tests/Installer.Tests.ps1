@@ -15,4 +15,10 @@ Describe 'Fabric installer hardening' {
         $registration | Should Not Match 'az login'
         $registration | Should Not Match 'Test-FabricAuthentication'
     }
+
+    It 'defaults registration to Codex only' {
+        $source = Get-Content (Join-Path $PSScriptRoot '..\configurar_fabric_local.ps1') -Raw
+        $source | Should Match '\[string\]\$Client = "codex"'
+        $source | Should Match 'if \(\$Client -eq "all"\)'
+    }
 }

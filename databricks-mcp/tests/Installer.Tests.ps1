@@ -11,8 +11,14 @@ Describe 'Databricks installer hardening' {
 
     It 'uses the pinned upstream installer interface' {
         $source = Get-Content (Join-Path $PSScriptRoot '..\configurar_databricks.ps1') -Raw
-        $source | Should Match '& \$mcpInstallScript -Profile_ \$profileName'
+        $source | Should Match '& \$mcpInstallScript -Profile_ \$profileName -Tools \$tools'
         $source | Should Match 'DEVKIT_SCOPE = "project"'
+    }
+
+    It 'defaults the project registration to Codex only' {
+        $source = Get-Content (Join-Path $PSScriptRoot '..\configurar_databricks.ps1') -Raw
+        $source | Should Match '\[string\]\$Client = "codex"'
+        $source | Should Match '\$tools = if \(\$Client -eq "all"\)'
     }
 
     It 'documents project artifacts and excludes the shared runtime' {

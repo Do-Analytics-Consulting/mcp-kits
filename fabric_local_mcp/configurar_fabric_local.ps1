@@ -4,6 +4,8 @@
 param(
     [switch]$Preflight,
     [switch]$Login,
+    [ValidateSet("codex", "all")]
+    [string]$Client = "codex",
     [switch]$InstallAzureCli
 )
 
@@ -143,6 +145,8 @@ if ($Login) {
     Write-Host '[OK] Fabric login completed. No configuration was changed.' -ForegroundColor Green
     exit 0
 }
+$files = @()
+if ($Client -eq "all") {
 $files = @(
     "$env:USERPROFILE\.gemini\config\mcp_config.json",
     "$env:USERPROFILE\.gemini\antigravity-ide\mcp_config.json",
@@ -151,6 +155,7 @@ $files = @(
     "$env:APPDATA\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json",
     "$env:APPDATA\Code\User\globalStorage\roodev.saoudrizwan.claude-dev\settings\cline_mcp_settings.json"
 )
+}
 $count = @($files | ForEach-Object { if (Update-JsonConfig $_) { $_ } }).Count
 if (Update-CodexConfig "$env:USERPROFILE\.codex\config.toml") { $count++ }
 Write-Host "[OK] Fabric MCP Local registered in $count configuration(s)." -ForegroundColor Green

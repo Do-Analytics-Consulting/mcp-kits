@@ -1,6 +1,11 @@
 ﻿# Script de Configuração - Power BI Report MCP
 # Este script constrói o servidor Node.js e o configura no Antigravity, Claude e Cline.
 
+param(
+    [ValidateSet("codex", "all")]
+    [string]$Client = "codex"
+)
+
 $ErrorActionPreference = "Stop"
 
 Write-Host "===============================================" -ForegroundColor Cyan
@@ -91,6 +96,7 @@ $mcpConfig = [ordered]@{
 
 # 6. Lista de arquivos de configuração
 $configFiles = @()
+if ($Client -eq "all") {
 $configFiles += "$env:USERPROFILE\.gemini\config\mcp_config.json"
 $configFiles += "$env:USERPROFILE\.gemini\antigravity-ide\mcp_config.json"
 $configFiles += "$env:USERPROFILE\.gemini\antigravity\mcp_config.json"
@@ -105,6 +111,7 @@ if (Test-Path "$env:LOCALAPPDATA\Packages") {
 $configFiles += "$env:APPDATA\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json"
 $configFiles += "$env:APPDATA\Code\User\globalStorage\roodev.saoudrizwan.claude-dev\settings\cline_mcp_settings.json"
 $configFiles += "$env:USERPROFILE\.claude.json"
+}
 
 
 # 7. Função de atualização de JSON (mesma lógica do setup pbix-editor)
