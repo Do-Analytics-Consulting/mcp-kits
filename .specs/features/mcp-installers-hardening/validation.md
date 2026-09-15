@@ -24,3 +24,4 @@ be used as a merge gate.
 - No credentials were read or written.
 - No Fabric or Databricks login was performed.
 - No production system was accessed or changed.
+- `git diff --check origin/main...HEAD` passed after the final whitespace cleanup.

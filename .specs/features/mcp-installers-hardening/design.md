@@ -57,4 +57,3 @@ called by this work.
 | Databricks pin | v0.2.0 full commit | Tag name plus SHA protects against a moved tag/ref. |
 | TOML library | None | A minimal textual merge preserves comments and avoids a new runtime dependency. |
 | Login behavior | Explicit `-Login` only | Registration must not open an identity flow. |
-
