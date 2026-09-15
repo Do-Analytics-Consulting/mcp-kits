@@ -17,15 +17,23 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 O script preserva outros servidores já registrados e cria `.bak` antes de modificar configurações existentes.
 
-O script exige Azure CLI. Se não houver uma sessão Microsoft Entra válida para `https://api.fabric.microsoft.com`, ele inicia `az login --allow-no-subscriptions`; conclua o login no navegador. Essa opção suporta usuários Fabric com acesso ao tenant, mas sem assinatura Azure. Não copie tokens para os arquivos de configuração.
+O registro não exige Azure CLI nem inicia login: ele apenas escreve a configuração do servidor. Para verificar uma sessão Microsoft Entra já existente para `https://api.fabric.microsoft.com`, execute `-Preflight`; essa opção não abre navegador. Para iniciar login de forma explícita, execute `-Login`; conclua o fluxo no navegador e depois registre o servidor. Não copie tokens para os arquivos de configuração.
 
 Se `az` não estiver instalado, obtenha aprovação explícita e execute:
 
 ```powershell
-.\configurar_fabric_local.ps1 -InstallAzureCli
+.\configurar_fabric_local.ps1 -Preflight -InstallAzureCli
 ```
 
-O script instala Azure CLI via `winget`, abre `az login` e só então registra o MCP. Agentes devem usar essa opção apenas depois de receber a aprovação para instalar software no computador.
+O script instala Azure CLI via `winget` e conclui somente o preflight. Agentes devem usar essa opção apenas depois de receber a aprovação para instalar software no computador. Para login, use `-Login -InstallAzureCli` explicitamente; para registro, rode o comando padrão.
+
+Fluxo explícito:
+
+```powershell
+.\configurar_fabric_local.ps1 -Preflight
+.\configurar_fabric_local.ps1 -Login
+.\configurar_fabric_local.ps1
+```
 
 ## Configuração manual
 
@@ -34,7 +42,7 @@ O script instala Azure CLI via `winget`, abre `az login` e só então registra o
   "mcpServers": {
     "fabric-local": {
       "command": "npx",
-      "args": ["-y", "@microsoft/fabric-mcp@latest", "server", "start", "--mode", "all"]
+      "args": ["-y", "@microsoft/fabric-mcp@1.4.0", "server", "start", "--mode", "all"]
     }
   }
 }
