@@ -47,7 +47,7 @@ Escolha a modalidade de instalação abaixo conforme o executor (Humano ou Agent
 3. O script do PowerShell será disparado e executará as seguintes tarefas automaticamente:
    * Detectar a pasta do MCP (preferindo a pasta local `powerbi-report-mcp` já inclusa no kit para funcionamento offline/self-contained, ou na pasta vizinha `..\powerbi-report-mcp`).
    * Caso não encontre nenhuma das pastas, tentará clonar automaticamente via Git.
-   * Instalar as dependências (`npm install`) e realizar a compilação (`npm run build`).
+   * Instalar exatamente o lockfile (`npm ci --ignore-scripts`) e realizar a compilação (`npm run build`).
    * Configurar o servidor MCP nos arquivos de configuração de todos os seus clientes/IDEs instalados.
 4. Reinicie seu IDE após a conclusão.
 
@@ -84,7 +84,7 @@ Se preferir realizar a compilação e o registro do MCP de forma manual:
 1. **Compilar o projeto**:
    ```bash
    cd <repo>/powerbi_report_mcp/powerbi-report-mcp
-   npm install
+   npm ci --ignore-scripts
    npm run build
    ```
 
@@ -117,7 +117,7 @@ Se preferir realizar a compilação e o registro do MCP de forma manual:
 * **Erro: Node.js não reconhecido**
   * Certifique-se de reinstalar o Node.js usando o instalador oficial ou reinicie o terminal para atualizar o `PATH`.
 * **Erro: Falha no `npm run build`**
-  * Verifique se as dependências foram instaladas corretamente executando `npm install`. Caso o erro persista, certifique-se de que o compilador do TypeScript está acessível (`npx tsc --version`).
+  * Verifique se as dependências foram instaladas corretamente executando `npm ci --ignore-scripts`. Caso o erro persista, certifique-se de que o compilador do TypeScript está acessível (`npx tsc --version`).
 * **Ferramentas não aparecem no IDE**
   * Verifique se o arquivo `<repo>\powerbi_report_mcp\powerbi-report-mcp\dist\index.js` foi criado pelo build (substitua `<repo>` pelo caminho absoluto do clone deste repositório).
   * Certifique-se de que o caminho configurado no campo `args` da configuração do MCP é um caminho absoluto válido.

@@ -56,12 +56,13 @@ if (Test-Path $mcpPathLocal) {
 Write-Host "[INFO] Instalando dependências npm em $mcpPath..." -ForegroundColor Cyan
 Set-Location $mcpPath
 
-Write-Host "[INFO] Executando 'npm install'..." -ForegroundColor Gray
+Write-Host "[INFO] Executando 'npm ci --ignore-scripts' a partir do package-lock.json..." -ForegroundColor Gray
 try {
-    & npm install
-    Write-Host "[OK] npm install concluído." -ForegroundColor Green
+    & npm ci --ignore-scripts
+    if ($LASTEXITCODE -ne 0) { throw "npm ci terminou com código $LASTEXITCODE." }
+    Write-Host "[OK] npm ci concluído." -ForegroundColor Green
 } catch {
-    Write-Host "[ERRO] Falha ao executar 'npm install'." -ForegroundColor Red
+    Write-Host "[ERRO] Falha ao executar 'npm ci --ignore-scripts'." -ForegroundColor Red
     Exit 1
 }
 

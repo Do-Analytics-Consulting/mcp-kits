@@ -1,7 +1,19 @@
 # Registers Fabric MCP Local without storing credentials.
-param([switch]$InstallAzureCli)
+# Registration is separate from identity actions: default writes config only,
+# -Preflight checks existing auth, and -Login explicitly runs az login.
+param(
+    [switch]$Preflight,
+    [switch]$Login,
+    [switch]$InstallAzureCli
+)
 
 $ErrorActionPreference = 'Stop'
+$FabricMcpPackage = '@microsoft/fabric-mcp@1.4.0'
+
+if ($Preflight -and $Login) { throw 'Choose only one of -Preflight or -Login.' }
+if ($InstallAzureCli -and -not ($Preflight -or $Login)) {
+    throw '-InstallAzureCli is only valid with explicit -Preflight or -Login.'
+}
 
 function Assert-Node20 {
     try { $version = (& node --version).Trim().TrimStart('v') } catch { throw 'Node.js 20+ is required.' }
@@ -33,22 +45,24 @@ function Ensure-AzureCli {
     }
 }
 
-function Assert-FabricAuthentication {
+function Test-FabricAuthentication {
     Ensure-AzureCli
     $resource = 'https://api.fabric.microsoft.com'
     $expiresOn = & az account get-access-token --resource $resource --query expiresOn --output tsv --only-show-errors 2>$null
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($expiresOn)) {
-        Write-Host '[INFO] Azure CLI is not authenticated for Fabric. Starting az login...' -ForegroundColor Cyan
-        # Fabric users can have tenant/workspace access without an Azure
-        # subscription, so keep tenant-level credentials after sign-in.
-        & az login --allow-no-subscriptions --output none --only-show-errors
-        if ($LASTEXITCODE -ne 0) { throw 'Azure login was not completed. Fabric MCP was not registered.' }
-        $expiresOn = & az account get-access-token --resource $resource --query expiresOn --output tsv --only-show-errors 2>$null
-        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($expiresOn)) {
-            throw 'Azure login completed, but a Fabric access token could not be acquired. Verify tenant access and workspace permissions.'
-        }
+        throw 'No Fabric credential is available. Run this installer with -Login explicitly, then run registration again.'
     }
     Write-Host '[OK] Microsoft Entra credential for Fabric is available.' -ForegroundColor Green
+}
+
+function Start-FabricLogin {
+    Ensure-AzureCli
+    Write-Host '[INFO] Starting explicit az login for Fabric...' -ForegroundColor Cyan
+    # Fabric users can have tenant/workspace access without an Azure
+    # subscription, so keep tenant-level credentials after sign-in.
+    & az login --allow-no-subscriptions --output none --only-show-errors
+    if ($LASTEXITCODE -ne 0) { throw 'Azure login was not completed.' }
+    Test-FabricAuthentication
 }
 
 function Convert-PSCustomObjectToHashtable($InputObject) {
@@ -91,7 +105,7 @@ function Update-JsonConfig([string]$path) {
     if (-not (Test-Path $parent)) { return $false }
     if (Test-Path $path) { Copy-Item $path "$path.bak" -Force }
     $config = Read-Config $path
-    $config.mcpServers['fabric-local'] = @{ command = 'npx'; args = @('-y', '@microsoft/fabric-mcp@latest', 'server', 'start', '--mode', 'all') }
+    $config.mcpServers['fabric-local'] = @{ command = 'npx'; args = @('-y', $FabricMcpPackage, 'server', 'start', '--mode', 'all') }
     [IO.File]::WriteAllText($path, ($config | ConvertTo-Json -Depth 100), [Text.UTF8Encoding]::new($false))
     Write-Host "[OK] Updated: $path" -ForegroundColor Green
     return $true
@@ -112,14 +126,23 @@ function Update-CodexConfig([string]$path) {
     $result.Add('')
     $result.Add('[mcp_servers.fabric-local]')
     $result.Add("command = 'npx'")
-    $result.Add("args = ['-y', '@microsoft/fabric-mcp@latest', 'server', 'start', '--mode', 'all']")
+    $result.Add("args = ['-y', '$FabricMcpPackage', 'server', 'start', '--mode', 'all']")
     [IO.File]::WriteAllText($path, (($result -join "`r`n") + "`r`n"), [Text.UTF8Encoding]::new($false))
     Write-Host "[OK] Updated: $path" -ForegroundColor Green
     return $true
 }
 
 Assert-Node20
-Assert-FabricAuthentication
+if ($Preflight) {
+    Test-FabricAuthentication
+    Write-Host '[OK] Fabric preflight completed. No configuration was changed.' -ForegroundColor Green
+    exit 0
+}
+if ($Login) {
+    Start-FabricLogin
+    Write-Host '[OK] Fabric login completed. No configuration was changed.' -ForegroundColor Green
+    exit 0
+}
 $files = @(
     "$env:USERPROFILE\.gemini\config\mcp_config.json",
     "$env:USERPROFILE\.gemini\antigravity-ide\mcp_config.json",
