@@ -67,14 +67,16 @@ PBI_MODELING_LOG = 'verbose'
     }
 }
 
-Describe 'Modeling extension installation' {
-    It 'uses the official Marketplace flow and validates the executable before registration' {
+Describe 'Modeling MCP installation' {
+    It 'uses an existing Windows executable or the official pinned NPM package' {
         $source = Get-Content $scriptPath -Raw
-        $source | Should Match 'function Install-ModelingExtension'
-        $source | Should Match '--install-extension \$extensionId --force'
-        $source | Should Match 'marketplace\.visualstudio\.com/_apis/public/gallery/publishers/analysis-services/vsextensions/powerbi-modeling-mcp/latest/vspackage'
-        $source | Should Match 'Invoke-WebRequest'
-        $source | Should Match '\$LASTEXITCODE -eq 0'
-        $source | Should Match 'Get-Item -LiteralPath \$exe\)\.Length -gt 0'
+        $source | Should Match 'Find-ModelingMcpExe'
+        $source | Should Match '@microsoft/powerbi-modeling-mcp@0\.5\.0-beta\.13'
+        $source | Should Match 'Get-Command npx'
+        $source | Should Match '& \$npx\.Source -y \$modelingMcpPackage --help'
+        $source | Should Match '\$mcpCommand = "npx"'
+        $source | Should Match 'Update-CodexTomlConfig -filePath \$codexConfigFile -serverKey "powerbi-modeling-mcp" -command \$mcpCommand'
+        $source | Should Not Match '--install-extension'
+        $source | Should Not Match 'marketplace\.visualstudio\.com/_apis/public/gallery'
     }
 }

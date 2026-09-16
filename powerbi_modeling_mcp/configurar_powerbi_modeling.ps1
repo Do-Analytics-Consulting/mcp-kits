@@ -12,11 +12,11 @@ Write-Host "===============================================" -ForegroundColor Cy
 Write-Host "Configurando Power BI Modeling MCP..." -ForegroundColor Cyan
 Write-Host "===============================================" -ForegroundColor Cyan
 
-# 1. Procurar o executável powerbi-modeling-mcp.exe
-#    Extensão publicada no VS Code Marketplace (publisher "analysis-services",
-#    id "powerbi-modeling-mcp") -- atualiza com frequência, por isso não
-#    vendorizamos .vsix no kit: instalamos direto do Marketplace por ID.
-$extensionId = "analysis-services.powerbi-modeling-mcp"
+# 1. Preferir um executável Windows já instalado pela extensão oficial. Quando
+#    ele não existe, usar o pacote oficial NPM. A Marketplace pode fornecer um
+#    binário de outra plataforma para instalações de IDE sem target explícito;
+#    o fallback NPM evita registrar esse artefato incompatível no Codex.
+$modelingMcpPackage = "@microsoft/powerbi-modeling-mcp@0.5.0-beta.13"
 $pathsToSearch = @(
     "$env:USERPROFILE\.antigravity-ide\extensions",
     "$env:USERPROFILE\.vscode\extensions"
@@ -44,77 +44,29 @@ function Find-ModelingMcpExe {
     return ($withVersion | Sort-Object Version -Descending | Select-Object -First 1).Path
 }
 
-function Get-ModelingExtensionClients {
-    $clients = @()
-    foreach ($name in @("code", "antigravity")) {
-        $command = Get-Command $name -ErrorAction SilentlyContinue
-        if ($command) { $clients += $command.Source }
-    }
-    return $clients
-}
-
-function Install-ModelingExtension {
-    $clients = Get-ModelingExtensionClients
-    foreach ($client in $clients) {
-        Write-Host "[INFO] Instalando via $client..." -ForegroundColor Cyan
-        & $client --install-extension $extensionId --force
-        if ($LASTEXITCODE -eq 0) {
-            $exe = Find-ModelingMcpExe
-            if ($exe -and (Get-Item -LiteralPath $exe).Length -gt 0) { return $exe }
-        }
-    }
-
-    if ($clients.Count -eq 0) { return $null }
-    $vsixPath = Join-Path ([IO.Path]::GetTempPath()) "powerbi-modeling-mcp-$([guid]::NewGuid()).vsix"
-    try {
-        Write-Host "[INFO] Tentando o pacote VSIX oficial da Marketplace..." -ForegroundColor Cyan
-        Invoke-WebRequest -Uri "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/analysis-services/vsextensions/powerbi-modeling-mcp/latest/vspackage" -OutFile $vsixPath
-        if (-not (Test-Path -LiteralPath $vsixPath) -or (Get-Item -LiteralPath $vsixPath).Length -eq 0) {
-            throw "A Marketplace não retornou um VSIX válido."
-        }
-        foreach ($client in $clients) {
-            & $client --install-extension $vsixPath --force
-            if ($LASTEXITCODE -eq 0) {
-                $exe = Find-ModelingMcpExe
-                if ($exe -and (Get-Item -LiteralPath $exe).Length -gt 0) { return $exe }
-            }
-        }
-    } finally {
-        Remove-Item -LiteralPath $vsixPath -Force -ErrorAction SilentlyContinue
-    }
-    return $null
-}
-
 $exePath = Find-ModelingMcpExe
-
-if ($null -eq $exePath) {
-    Write-Host "[AVISO] Executável não encontrado. Tentando instalar '$extensionId' do Marketplace..." -ForegroundColor Yellow
-    $exePath = Install-ModelingExtension
+if ($null -ne $exePath) {
+    Write-Host "[INFO] Executável Windows encontrado em: $exePath" -ForegroundColor Gray
+    $mcpCommand = $exePath
+    $mcpArgs = @("--start")
+} else {
+    $npx = Get-Command npx -ErrorAction SilentlyContinue
+    if (-not $npx) {
+        throw "Power BI Modeling MCP requer Node.js 18+ (npx) ou uma extensão Windows válida. Instale Node.js 18+ e repita o kit."
+    }
+    Write-Host "[INFO] Preparando o pacote oficial $modelingMcpPackage via npx..." -ForegroundColor Cyan
+    & $npx.Source -y $modelingMcpPackage --help
+    if ($LASTEXITCODE -ne 0) {
+        throw "Não foi possível preparar $modelingMcpPackage via npx."
+    }
+    $mcpCommand = "npx"
+    $mcpArgs = @("-y", $modelingMcpPackage, "--start")
 }
-
-if ($null -eq $exePath) {
-    Write-Host "[ERRO] Executável 'powerbi-modeling-mcp.exe' não encontrado, e a instalação automática falhou (nem 'code' nem 'antigravity' disponíveis no PATH, ou instalação sem sucesso)." -ForegroundColor Red
-    Write-Host "Instale manualmente: abra o Antigravity IDE ou VS Code, Ctrl+Shift+X, busque '$extensionId' e instale." -ForegroundColor Yellow
-    Write-Host "Marketplace: https://marketplace.visualstudio.com/items?itemName=$extensionId" -ForegroundColor Yellow
-    Exit 1
-}
-
-Write-Host "[INFO] Executável encontrado em: $exePath" -ForegroundColor Gray
-
-# 2. Definir os args do MCP
-#    --skip-confirmation desliga o prompt de confirmação nativo do binário a
-#    cada escrita. Sempre incluído: quem já controla aprovação de ação é o
-#    agente/harness que chama este MCP (Claude Code, Antigravity, etc. têm
-#    seu próprio modo manual/auto-accept) -- um segundo gate dentro do
-#    binário é redundante, e é um prompt que nenhum agente automatizado
-#    consegue enxergar/responder de qualquer forma.
-$mcpArgs = @("--start", "--skip-confirmation")
 
 # 3. Definir a configuração do MCP
 # Nota: Dobrar as barras invertidas para o formato JSON no Windows
-$escapedExePath = $exePath.Replace("\", "\\")
 $mcpConfig = [ordered]@{
-    "command" = $exePath
+    "command" = $mcpCommand
     "args" = $mcpArgs
 }
 
@@ -418,7 +370,7 @@ foreach ($file in $configFiles) {
 
 # 8. Codex (VS Code / Desktop) — config.toml separado, formato TOML
 $codexConfigFile = "$env:USERPROFILE\.codex\config.toml"
-if (Update-CodexTomlConfig -filePath $codexConfigFile -serverKey "powerbi-modeling-mcp" -command $exePath -argsList $mcpArgs) {
+if (Update-CodexTomlConfig -filePath $codexConfigFile -serverKey "powerbi-modeling-mcp" -command $mcpCommand -argsList $mcpArgs) {
     Write-Host "[SUCESSO] Configuração Codex atualizada em: $codexConfigFile" -ForegroundColor Green
     $updatedCount++
 }
