@@ -88,5 +88,5 @@ Caso prefira configurar manualmente ou precise corrigir os caminhos no arquivo J
 - **Erro: 0/100 tools no Manage MCPs**
   - Certifique-se de que o Power BI Desktop está aberto e rodando em segundo plano com um arquivo carregado.
   - Verifique se você fechou e abriu o IDE completamente (apenas dar "Reload Window" não recarrega o arquivo de configuração de MCP global).
-- **Escrita pede confirmação**
-  - É o comportamento seguro padrão do MCP. O kit não adiciona `--skipconfirmation` automaticamente.
+- **Política de confirmação de escrita**
+  - O kit não adiciona `--skipconfirmation`. A confirmação efetiva segue o comportamento da versão oficial fixada do MCP; mantenha a aprovação de escrita no agente/harness governado.

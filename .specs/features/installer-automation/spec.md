@@ -10,8 +10,9 @@ acidental do perfil Databricks global `DEFAULT`.
 - Modeling reutiliza um `powerbi-modeling-mcp.exe` Windows já existente ou,
   quando ele não está disponível, prepara e registra o pacote oficial NPM
   fixado via `npx`; não depende da extensão ou do VSIX da IDE.
-- O instalador valida o pacote NPM antes do registro e preserva a confirmação
-  nativa do MCP para operações de escrita.
+- O instalador valida o pacote NPM antes do registro e não acrescenta
+  `--skipconfirmation`; a política de confirmação do MCP segue a versão
+  oficial fixada.
 - Databricks exige `-DatabricksProfile` não vazio em modo não interativo.
 - Testes e guias descrevem o fluxo e o isolamento por projeto.
 
