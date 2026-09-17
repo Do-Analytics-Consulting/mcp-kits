@@ -6,9 +6,11 @@ O servidor é diferente do `powerbi_modeling_mcp`: este último edita o modelo a
 
 ## Autenticação
 
-Não grave tokens, client secrets ou senhas no repositório nem em `mcp.json`. As operações que acessam o Fabric usam a identidade Microsoft Entra autenticada localmente. No VS Code, faça `Fabric: Sign in`; em outros hosts, conclua o login solicitado pelo servidor/cliente. As permissões efetivas continuam sendo as do usuário no workspace Fabric.
+Não grave tokens, client secrets ou senhas no repositório nem em `mcp.json`. **Para usar operações autenticadas do `fabric-local`, instale o Azure CLI e faça login com `az login --allow-no-subscriptions`.** O MCP usa essa identidade Microsoft Entra e as permissões dela no workspace Fabric.
 
-O registro não executa login nem consulta tokens. Para verificar uma credencial já existente, rode `-Preflight`; para abrir explicitamente o fluxo de login, rode `-Login`. Depois do login, rode o registro padrão.
+O login autentica o acesso ao Fabric, mas não transforma toda API REST em ferramenta MCP: somente as ferramentas registradas pelo servidor ficam disponíveis no cliente.
+
+O registro não executa login nem consulta tokens. Para verificar uma credencial já existente, rode `-Preflight`; para abrir explicitamente o fluxo de login do Azure CLI, rode `-Login`. Depois do login, rode o registro padrão.
 
 Se Azure CLI estiver ausente, um agente deve pedir aprovação explícita e executar `-Preflight -InstallAzureCli` ou `-Login -InstallAzureCli`. Essa opção instala `Microsoft.AzureCLI` via `winget`; não há instalação silenciosa de dependência de sistema.
 

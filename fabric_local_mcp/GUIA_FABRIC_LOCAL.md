@@ -3,6 +3,7 @@
 ## Pré-requisitos
 
 - Node.js 20 LTS ou superior;
+- Azure CLI instalado e autenticado com `az login --allow-no-subscriptions`;
 - uma conta Microsoft Entra com acesso ao tenant e aos workspaces Fabric necessários;
 - um cliente compatível com MCP por `stdio`.
 
@@ -17,7 +18,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 O script preserva outros servidores já registrados e cria `.bak` antes de modificar configurações existentes.
 
-O registro não exige Azure CLI nem inicia login: ele apenas escreve a configuração do servidor. Para verificar uma sessão Microsoft Entra já existente para `https://api.fabric.microsoft.com`, execute `-Preflight`; essa opção não abre navegador. Para iniciar login de forma explícita, execute `-Login`; conclua o fluxo no navegador e depois registre o servidor. Não copie tokens para os arquivos de configuração.
+O registro não exige Azure CLI nem inicia login: ele apenas escreve a configuração do servidor. Porém, **o `fabric-local` só usa operações autenticadas depois que o Azure CLI estiver conectado**. Faça `az login --allow-no-subscriptions`, ou execute `-Login` para abrir esse fluxo explicitamente. Para verificar uma sessão Microsoft Entra já existente para `https://api.fabric.microsoft.com`, execute `-Preflight`; essa opção não abre navegador. Não copie tokens para os arquivos de configuração.
 
 Se `az` não estiver instalado, obtenha aprovação explícita e execute:
 
@@ -34,6 +35,8 @@ Fluxo explícito:
 .\configurar_fabric_local.ps1 -Login
 .\configurar_fabric_local.ps1
 ```
+
+O login fornece a identidade Microsoft Entra usada pelo MCP e pelas APIs do Fabric, sempre limitada às permissões da conta no workspace. Isso não adiciona ferramentas REST genéricas ao MCP: o cliente só pode chamar as operações que o servidor expõe.
 
 ## Configuração manual
 
